@@ -24,7 +24,7 @@ function state(hands: Card[][], discard: Card[], extras: Partial<GameState> = {}
 		pendingDraw: 0,
 		drawnCardId: null,
 		pendingWildCardId: null,
-		tresWindow: false,
+		tresWindowPlayer: null,
 		lastTresCaller: null,
 		winner: null,
 		...extras

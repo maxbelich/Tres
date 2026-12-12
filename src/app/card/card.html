@@ -9,8 +9,6 @@
 	>
 		<span class="card__corner" aria-hidden="true">{{ colorSymbol() }}</span>
 		<span class="card__main" aria-hidden="true">{{ mainSymbol() }}</span>
-		@if (caption(); as text) {
-			<span class="card__caption" aria-hidden="true">{{ text }}</span>
-		}
+		<span class="card__caption" aria-hidden="true">{{ caption() }}</span>
 	</div>
 }

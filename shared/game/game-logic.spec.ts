@@ -30,7 +30,7 @@ interface StateOptions {
 	deck?: Card[];
 	drawnCardId?: string | null;
 	pendingWildCardId?: string | null;
-	tresWindow?: boolean;
+	tresWindowPlayer?: number | null;
 	lastTresCaller?: number | null;
 	winner?: number | null;
 }
@@ -53,7 +53,7 @@ function makeState(options: StateOptions): GameState {
 		pendingDraw: options.pendingDraw ?? 0,
 		drawnCardId: options.drawnCardId ?? null,
 		pendingWildCardId: options.pendingWildCardId ?? null,
-		tresWindow: options.tresWindow ?? false,
+		tresWindowPlayer: options.tresWindowPlayer ?? null,
 		lastTresCaller: options.lastTresCaller ?? null,
 		winner: options.winner ?? null
 	};
@@ -341,7 +341,7 @@ describe('Tres-Ruf', () => {
 		const next = playCard(state, 0, 'red-9');
 
 		expect(next.players[0].hand).toHaveLength(1);
-		expect(next.tresWindow).toBe(true);
+		expect(next.tresWindowPlayer).toBe(0);
 		expect(next.currentPlayer).toBe(1);
 	});
 
@@ -350,14 +350,14 @@ describe('Tres-Ruf', () => {
 			hands: [[blue2], [green7]],
 			discard: [red5],
 			currentPlayer: 1,
-			tresWindow: true,
+			tresWindowPlayer: 0,
 			deck: [yellow3, green7, red9]
 		});
 
 		const next = closeTresWindow(state);
 
 		expect(next.players[0].hand).toHaveLength(3);
-		expect(next.tresWindow).toBe(false);
+		expect(next.tresWindowPlayer).toBeNull();
 	});
 
 	it('verfällt ohne Strafe, wenn sich die Handkartenzahl vorher geändert hat', () => {
@@ -365,13 +365,13 @@ describe('Tres-Ruf', () => {
 			hands: [[blue2, green5], [green7]],
 			discard: [red5],
 			currentPlayer: 1,
-			tresWindow: true
+			tresWindowPlayer: 0
 		});
 
 		const next = closeTresWindow(state);
 
 		expect(next.players[0].hand).toHaveLength(2);
-		expect(next.tresWindow).toBe(false);
+		expect(next.tresWindowPlayer).toBeNull();
 	});
 
 	it('verhindert die Strafe, wenn rechtzeitig gerufen wurde', () => {
@@ -379,13 +379,13 @@ describe('Tres-Ruf', () => {
 			hands: [[blue2], [green7]],
 			discard: [red5],
 			currentPlayer: 1,
-			tresWindow: true,
+			tresWindowPlayer: 0,
 			deck: [yellow3, green7]
 		});
 
-		const called = callTres(state);
+		const called = callTres(state, 0);
 
-		expect(called.tresWindow).toBe(false);
+		expect(called.tresWindowPlayer).toBeNull();
 		expect(called.lastTresCaller).toBe(0);
 
 		const closed = closeTresWindow(called);
@@ -403,7 +403,7 @@ describe('Tres-Ruf', () => {
 		const next = playCard(state, 1, 'green-5');
 
 		expect(next.players[1].hand).toHaveLength(1);
-		expect(next.tresWindow).toBe(false);
+		expect(next.tresWindowPlayer).toBeNull();
 		expect(next.lastTresCaller).toBe(1);
 	});
 
@@ -417,11 +417,11 @@ describe('Tres-Ruf', () => {
 		const next = playCard(state, 0, 'red-skip');
 
 		expect(next.currentPlayer).toBe(0);
-		expect(next.tresWindow).toBe(true);
+		expect(next.tresWindowPlayer).toBe(0);
 
 		const closed = closeTresWindow(next);
 
 		expect(closed.players[0].hand).toHaveLength(3);
-		expect(closed.tresWindow).toBe(false);
+		expect(closed.tresWindowPlayer).toBeNull();
 	});
 });

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: tres-server
+    runtime: node
+    plan: free
+    autoDeploy: true
+    buildCommand: npm install --include=dev && npm run build:server
+    startCommand: npm run server
+    envVars:
+      - key: NODE_VERSION
+        value: 24.21.0
+      - key: CORS_ORIGINS
+        value: https://maxbelich.github.io

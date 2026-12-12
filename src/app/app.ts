@@ -2,8 +2,10 @@ import { Component, HostListener, computed, inject, signal } from '@angular/core
 import { CardComponent } from './card/card';
 import { RulesDialogComponent } from './rules-dialog/rules-dialog';
 import { StatsDialogComponent } from './stats-dialog/stats-dialog';
-import { Card, COLOR_NAMES, COLOR_SYMBOLS, COLORS, cardDescription } from './game/cards';
-import { BOT_DIFFICULTIES, BotDifficulty, DIFFICULTY_NAMES } from './game/bot';
+import { MultiplayerComponent } from './multiplayer/multiplayer';
+import { MultiplayerService } from './multiplayer/multiplayer.service';
+import { Card, COLOR_NAMES, COLOR_SYMBOLS, COLORS, cardDescription, cardLabel } from '../../shared/game/cards';
+import { BOT_DIFFICULTIES, BotDifficulty, DIFFICULTY_NAMES } from '../../shared/game/bot';
 import { GameService } from './game/game.service';
 import {
 	canDraw as canDrawFromState,
@@ -11,18 +13,19 @@ import {
 	mustTakePenalty as mustTakePenaltyFromState,
 	playableCards,
 	topCard
-} from './game/game-logic';
+} from '../../shared/game/game-logic';
 
 const CARD_BACK: Card = { id: 'back', color: 'wild', type: 'wild', value: null };
 
 @Component({
 	selector: 'app-root',
-	imports: [CardComponent, RulesDialogComponent, StatsDialogComponent],
+	imports: [CardComponent, RulesDialogComponent, StatsDialogComponent, MultiplayerComponent],
 	templateUrl: './app.html',
 	styleUrl: './app.scss'
 })
 export class App {
 	private readonly game = inject(GameService);
+	private readonly multiplayer = inject(MultiplayerService);
 
 	readonly state = this.game.state;
 	readonly colors = COLORS;
@@ -31,8 +34,9 @@ export class App {
 	readonly cardBack = CARD_BACK;
 	readonly showRules = signal(false);
 	readonly showStats = signal(false);
+	readonly showMultiplayer = signal(false);
 	readonly botOptions = [1, 2, 3] as const;
-	readonly difficulties = BOT_DIFFICULTIES;
+	readonly difficulties: readonly BotDifficulty[] = BOT_DIFFICULTIES;
 	readonly difficultyNames = DIFFICULTY_NAMES;
 	readonly botCount = this.game.botCount;
 	readonly difficulty = this.game.difficulty;
@@ -96,7 +100,7 @@ export class App {
 		this.state()?.direction === -1 ? 'Richtung: gegen den Uhrzeigersinn' : 'Richtung: im Uhrzeigersinn'
 	);
 
-	readonly tresOpen = computed(() => this.state()?.tresWindow ?? false);
+	readonly tresOpen = computed(() => this.state()?.tresWindowPlayer === 0);
 
 	readonly tresAnnouncement = computed(() => {
 		const state = this.state();
@@ -116,6 +120,12 @@ export class App {
 		const outcome = result.won ? 'Sieg' : 'Niederlage';
 		return `${outcome} gegen ${bots} auf ${DIFFICULTY_NAMES[result.difficulty]}`;
 	});
+
+	constructor() {
+		if (this.multiplayer.resume()) {
+			this.showMultiplayer.set(true);
+		}
+	}
 
 	start(): void {
 		this.game.startGame();
@@ -183,21 +193,7 @@ export class App {
 	}
 
 	handCardLabel(card: Card): string {
-		const color = card.color === 'wild' ? 'Wild' : COLOR_NAMES[card.color];
-		switch (card.type) {
-			case 'number':
-				return `${color} ${card.value}`;
-			case 'skip':
-				return `${color} Aussetzen`;
-			case 'reverse':
-				return `${color} Drehen`;
-			case 'draw-two':
-				return `${color} Nachziehen zwei`;
-			case 'wild':
-				return 'Wild Farbe wählen';
-			case 'wild-draw-four':
-				return 'Wild Farbe plus vier';
-		}
+		return cardLabel(card);
 	}
 
 	handCardAria(card: Card): string {

@@ -15,7 +15,9 @@
 						"browser": "src/main.ts",
 						"tsConfig": "tsconfig.app.json",
 						"assets": [],
-						"styles": ["src/styles.scss"]
+						"styles": [
+							"src/styles.scss"
+						]
 					},
 					"configurations": {
 						"production": {
@@ -27,8 +29,8 @@
 								},
 								{
 									"type": "anyComponentStyle",
-									"maximumWarning": "8kB",
-									"maximumError": "12kB"
+									"maximumWarning": "10kB",
+									"maximumError": "14kB"
 								}
 							],
 							"outputHashing": "all"
@@ -54,7 +56,13 @@
 					"defaultConfiguration": "development"
 				},
 				"test": {
-					"builder": "@angular/build:unit-test"
+					"builder": "@angular/build:unit-test",
+					"options": {
+						"include": [
+							"**/*.spec.ts",
+							"../shared/**/*.spec.ts"
+						]
+					}
 				}
 			}
 		}

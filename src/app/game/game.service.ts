@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Card, CardColor } from './cards';
-import { BotDifficulty, chooseBotCard, chooseBotColor } from './bot';
+import { Card, CardColor } from '../../../shared/game/cards';
+import { BotDifficulty, chooseBotCard, chooseBotColor } from '../../../shared/game/bot';
 import {
 	callTres,
 	cancelWildChoice,
@@ -12,7 +12,7 @@ import {
 	GameState,
 	playCard,
 	takePenalty
-} from './game-logic';
+} from '../../../shared/game/game-logic';
 import {
 	GameSettings,
 	getBrowserStorage,
@@ -109,7 +109,7 @@ export class GameService {
 			return;
 		}
 		this.clearTresTimer();
-		this.applyState(callTres(state));
+		this.applyState(callTres(state, 0));
 		this.scheduleBotTurn();
 	}
 
@@ -187,7 +187,7 @@ export class GameService {
 		if (!state) {
 			return null;
 		}
-		if (state.tresWindow && state.currentPlayer === 0) {
+		if (state.tresWindowPlayer === 0 && state.currentPlayer === 0) {
 			this.clearTresTimer();
 			const closed = closeTresWindow(state);
 			this.applyState(closed);
@@ -204,7 +204,7 @@ export class GameService {
 	private scheduleTresClose(): void {
 		this.clearTresTimer();
 		const state = this.gameState();
-		if (!state || state.winner !== null || !state.tresWindow || state.currentPlayer !== 0) {
+		if (!state || state.winner !== null || state.tresWindowPlayer === null || state.currentPlayer !== 0) {
 			return;
 		}
 		this.tresTimer = setTimeout(() => {
@@ -225,7 +225,7 @@ export class GameService {
 		if (state.players[state.currentPlayer].isHuman) {
 			return;
 		}
-		const delay = state.tresWindow ? TRES_WINDOW_MS : BOT_THINK_TIME_MS;
+		const delay = state.tresWindowPlayer !== null ? TRES_WINDOW_MS : BOT_THINK_TIME_MS;
 		this.botTimer = setTimeout(() => this.runBotTurn(), delay);
 	}
 
@@ -237,7 +237,7 @@ export class GameService {
 		}
 
 		// Erst das „Tres!"-Fenster schließen; vergessene Rufe kosten jetzt 2 Karten.
-		if (state.tresWindow) {
+		if (state.tresWindowPlayer !== null) {
 			state = closeTresWindow(state);
 			this.applyState(state);
 		}

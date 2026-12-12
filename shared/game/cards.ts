@@ -25,6 +25,25 @@ export const COLOR_SYMBOLS: Record<CardColor, string> = {
 	blue: '◆'
 };
 
+/** Anzeigename einer Karte. */
+export function cardLabel(card: Card): string {
+	const color = card.color === 'wild' ? 'Wild' : COLOR_NAMES[card.color];
+	switch (card.type) {
+		case 'number':
+			return `${color} ${card.value}`;
+		case 'skip':
+			return `${color} Aussetzen`;
+		case 'reverse':
+			return `${color} Drehen`;
+		case 'draw-two':
+			return `${color} Nachziehen zwei`;
+		case 'wild':
+			return 'Wild Farbe wählen';
+		case 'wild-draw-four':
+			return 'Wild Farbe plus vier';
+	}
+}
+
 /** Kurze Erklärung einer Sonderkarte; für Zahlen leer. */
 export function cardDescription(card: Card): string {
 	switch (card.type) {

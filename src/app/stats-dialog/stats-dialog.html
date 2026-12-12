@@ -48,9 +48,9 @@
 						<li>
 							<span class="difficulty-list__name">{{ difficultyNames[difficulty] }}</span>
 							<span>
-								{{ summary().byDifficulty[difficulty].games }} Partien ·
-								{{ summary().byDifficulty[difficulty].wins }} Siege ·
-								{{ percent(summary().byDifficulty[difficulty].winRate) }}
+								{{ difficultyGames(difficulty) }} Partien ·
+								{{ difficultyWins(difficulty) }} Siege ·
+								{{ difficultyWinRate(difficulty) }}
 							</span>
 						</li>
 					}

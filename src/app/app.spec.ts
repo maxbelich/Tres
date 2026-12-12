@@ -3,8 +3,8 @@ import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { GameService } from './game/game.service';
-import { GameState } from './game/game-logic';
-import { Card } from './game/cards';
+import { GameState } from '../../shared/game/game-logic';
+import { Card } from '../../shared/game/cards';
 
 function card(id: string, color: Card['color'], type: Card['type'] = 'number', value: number | null = null): Card {
 	return { id, color, type, value };
@@ -29,7 +29,7 @@ function baseState(overrides: Partial<GameState> = {}): GameState {
 		pendingDraw: 0,
 		drawnCardId: null,
 		pendingWildCardId: null,
-		tresWindow: false,
+		tresWindowPlayer: null,
 		lastTresCaller: null,
 		winner: null,
 		...overrides
@@ -68,7 +68,7 @@ function setup(state: GameState | null) {
 
 describe('App – Tres-Ruf', () => {
 	it('zeigt den Tres-Button nur bei offenem Fenster und ruft die Logik auf', () => {
-		const { fixture, fake } = setup(baseState({ tresWindow: true }));
+		const { fixture, fake } = setup(baseState({ tresWindowPlayer: 0 }));
 
 		const button = fixture.nativeElement.querySelector('.tres-button') as HTMLButtonElement | null;
 		expect(button).not.toBeNull();
@@ -80,7 +80,7 @@ describe('App – Tres-Ruf', () => {
 	});
 
 	it('blendet den Tres-Button ohne offenes Fenster aus', () => {
-		const { fixture } = setup(baseState({ tresWindow: false }));
+		const { fixture } = setup(baseState({ tresWindowPlayer: null }));
 
 		expect(fixture.nativeElement.querySelector('.tres-button')).toBeNull();
 	});

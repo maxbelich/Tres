@@ -24,8 +24,8 @@ export interface GameState {
 	readonly drawnCardId: string | null;
 	/** Wild-Karte, die auf die Farbwahl wartet. */
 	readonly pendingWildCardId: string | null;
-	/** Die menschliche Person hat nur noch eine Karte und darf noch „Tres!" rufen. */
-	readonly tresWindow: boolean;
+	/** Die Person, die nur noch eine Karte hat und noch „Tres!" rufen darf. */
+	readonly tresWindowPlayer: number | null;
 	/** Person, die zuletzt „Tres!" gerufen hat (für die Anzeige). */
 	readonly lastTresCaller: number | null;
 	readonly winner: number | null;
@@ -82,7 +82,7 @@ export function createGame(names: readonly string[], random: () => number = Math
 		pendingDraw: 0,
 		drawnCardId: null,
 		pendingWildCardId: null,
-		tresWindow: false,
+		tresWindowPlayer: null,
 		lastTresCaller: null,
 		winner: null
 	};
@@ -185,7 +185,7 @@ export function playCard(
 		activeColor: isWild ? chosenColor! : card.color,
 		drawnCardId: null,
 		pendingWildCardId: null,
-		tresWindow: oneCardLeft && player.isHuman,
+		tresWindowPlayer: oneCardLeft && player.isHuman ? playerIndex : null,
 		lastTresCaller: oneCardLeft && !player.isHuman ? playerIndex : null
 	};
 
@@ -225,12 +225,12 @@ export function cancelWildChoice(state: GameState): GameState {
 	return { ...state, pendingWildCardId: null };
 }
 
-/** Die menschliche Person ruft „Tres!" und vermeidet so die Strafkarten. */
-export function callTres(state: GameState): GameState {
-	if (!state.tresWindow) {
+/** Die betroffene Person ruft „Tres!" und vermeidet so die Strafkarten. */
+export function callTres(state: GameState, playerIndex: number): GameState {
+	if (state.tresWindowPlayer !== playerIndex) {
 		return state;
 	}
-	return { ...state, tresWindow: false, lastTresCaller: 0 };
+	return { ...state, tresWindowPlayer: null, lastTresCaller: playerIndex };
 }
 
 /**
@@ -239,22 +239,23 @@ export function callTres(state: GameState): GameState {
  * vorher (etwa durch eine Strafe), verfällt der Ruf ohne Strafe.
  */
 export function closeTresWindow(state: GameState): GameState {
-	if (!state.tresWindow) {
+	const playerIndex = state.tresWindowPlayer;
+	if (playerIndex === null) {
 		return state;
 	}
-	const human = state.players[0];
-	if (state.winner !== null || human.hand.length !== 1) {
-		return { ...state, tresWindow: false };
+	const player = state.players[playerIndex];
+	if (state.winner !== null || player.hand.length !== 1) {
+		return { ...state, tresWindowPlayer: null };
 	}
 
 	const taken = takeCards(state.deck, state.discard, 2);
-	const players = addCardsToHand(state.players, 0, taken.cards);
+	const players = addCardsToHand(state.players, playerIndex, taken.cards);
 	return {
 		...state,
 		players,
 		deck: taken.deck,
 		discard: taken.discard,
-		tresWindow: false
+		tresWindowPlayer: null
 	};
 }
 

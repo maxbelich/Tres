@@ -1,4 +1,4 @@
-import { BOT_DIFFICULTIES, BotDifficulty } from './bot';
+import { BOT_DIFFICULTIES, BotDifficulty } from '../../../shared/game/bot';
 
 export interface RoundResult {
 	readonly playedAt: string;
@@ -43,6 +43,18 @@ const SETTINGS_KEY = 'tres.settings.v1';
 
 export function emptyStats(): StatsData {
 	return { version: 1, rounds: [] };
+}
+
+/** Typsichere Einzelabfrage ohne Index-Signatur (Template-freundlich). */
+export function statsFor(summary: StatsSummary, difficulty: BotDifficulty): DifficultyStats {
+	switch (difficulty) {
+		case 'easy':
+			return summary.byDifficulty.easy;
+		case 'normal':
+			return summary.byDifficulty.normal;
+		case 'strong':
+			return summary.byDifficulty.strong;
+	}
 }
 
 /** Fügt eine Runde vorne ein und begrenzt die Historie. */

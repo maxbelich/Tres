@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { BotDifficulty } from './bot';
+import { BotDifficulty } from '../../../shared/game/bot';
 import {
 	addRound,
 	clearStats,

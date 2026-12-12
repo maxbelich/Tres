@@ -1,0 +1,82 @@
+import { Card, CardColor } from './cards';
+import { BotDifficulty } from './bot';
+import { isPlayable } from './game-logic';
+
+export type RoomStatus = 'lobby' | 'playing' | 'finished';
+
+export type PlayerAction =
+	| { type: 'play'; cardId: string; color?: CardColor }
+	| { type: 'color'; color: CardColor }
+	| { type: 'draw' }
+	| { type: 'end-turn' }
+	| { type: 'take-penalty' }
+	| { type: 'call-tres' };
+
+export interface PublicPlayer {
+	seat: number;
+	name: string;
+	cardCount: number;
+	isBot: boolean;
+	connected: boolean;
+	isCurrent: boolean;
+	hasTresWindow: boolean;
+}
+
+/** Personalisierter Spielzustand: enthält nie die Hände anderer Personen. */
+export interface RoomView {
+	code: string;
+	status: RoomStatus;
+	difficulty: BotDifficulty;
+	totalPlayers: number;
+	self: {
+		seat: number;
+		name: string;
+		isCreator: boolean;
+	};
+	players: PublicPlayer[];
+	currentPlayer: number;
+	direction: 1 | -1;
+	activeColor: CardColor;
+	pendingDraw: number;
+	deckCount: number;
+	discardTop: Card | null;
+	hand: readonly Card[];
+	drawnCardId: string | null;
+	pendingWildCardId: string | null;
+	tresWindow: boolean;
+	tresDeadline: number | null;
+	winner: number | null;
+	lastTresCaller: number | null;
+}
+
+export function viewIsMyTurn(view: RoomView): boolean {
+	return view.currentPlayer === view.self.seat;
+}
+
+/** Spielbare Karten aus der eigenen Sicht; dieselbe Match-Regel wie im Solo-Spiel. */
+export function viewPlayableCards(view: RoomView): readonly Card[] {
+	if (!viewIsMyTurn(view) || view.pendingWildCardId !== null || !view.discardTop) {
+		return [];
+	}
+	return view.hand.filter((card) =>
+		isPlayable(card, view.discardTop!, view.activeColor, view.pendingDraw)
+	);
+}
+
+export function viewCanDraw(view: RoomView): boolean {
+	return (
+		viewIsMyTurn(view) &&
+		view.pendingDraw === 0 &&
+		view.pendingWildCardId === null &&
+		view.drawnCardId === null &&
+		viewPlayableCards(view).length === 0
+	);
+}
+
+export function viewMustTakePenalty(view: RoomView): boolean {
+	return viewIsMyTurn(view) && view.pendingDraw > 0;
+}
+
+export function viewCanEndTurn(view: RoomView): boolean {
+	return viewIsMyTurn(view) && view.drawnCardId !== null;
+}

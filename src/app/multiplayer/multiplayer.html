@@ -1,0 +1,343 @@
+<main class="mp">
+	<header class="mp__bar">
+		<span class="mp__brand">tres · Mehrspieler</span>
+		@if (!view()) {
+			<button type="button" class="button button--ghost button--small" (click)="back.emit()">
+				Zurück
+			</button>
+		}
+	</header>
+
+	@if (view(); as v) {
+		@if (v.status === 'lobby') {
+			<section class="panel">
+				<h1>Lobby</h1>
+				<p class="lead">Teile den Code, damit andere beitreten können.</p>
+
+				<div class="room-code">
+					<strong>{{ v.code }}</strong>
+					<button type="button" class="button button--ghost button--small" (click)="copyCode()">
+						{{ copied() ? 'Kopiert' : 'Kopieren' }}
+					</button>
+				</div>
+
+				<p class="meta">
+					{{ difficultyNames[v.difficulty] }} · {{ v.totalPlayers }} Plätze · Ziel: alle Karten loswerden
+				</p>
+
+				<ul class="players">
+					@for (player of v.players; track player.seat) {
+						<li>
+							<span>{{ player.name }}</span>
+							<span class="players__tags">
+								@if (player.seat === v.self.seat) {
+									<em>du</em>
+								}
+								@if (player.seat === 0) {
+									<em>Ersteller</em>
+								}
+							</span>
+						</li>
+					}
+				</ul>
+
+				<p class="hint">
+					{{ humanCount() }} von {{ v.totalPlayers }} Plätzen belegt. Freie Plätze werden beim Start mit
+					Bots gefüllt.
+				</p>
+
+				<div class="actions">
+					@if (isCreator()) {
+						<button
+							type="button"
+							class="button button--primary"
+							[disabled]="!canStart() || busy()"
+							(click)="startRoom()"
+						>
+							Spiel starten
+						</button>
+					}
+					<button type="button" class="button button--ghost" [disabled]="busy()" (click)="leaveLobby()">
+						Raum verlassen
+					</button>
+				</div>
+
+				@if (isCreator() && humanCount() < 2) {
+					<p class="hint">Mindestens zwei Menschen müssen mitspielen.</p>
+				}
+
+				@if (error(); as message) {
+					<p class="error">{{ message }}</p>
+				}
+			</section>
+		} @else if (v.status === 'finished') {
+			<section class="panel">
+				<h1>
+					{{ v.winner === v.self.seat ? 'Gewonnen!' : winnerName() + ' gewinnt' }}
+				</h1>
+				<p class="lead">Die Runde ist vorbei.</p>
+				<div class="actions">
+					<button type="button" class="button button--primary" (click)="leaveToMenu()">
+						Zurück zum Menü
+					</button>
+				</div>
+			</section>
+		} @else {
+			@if (connection() !== 'ok') {
+				<p class="banner" role="status">
+					{{ connection() === 'unreachable' ? 'Server nicht erreichbar.' : 'Verbindung verloren – versuche erneut …' }}
+					<button type="button" class="button button--ghost button--small" (click)="leaveToMenu()">
+						Menü
+					</button>
+				</p>
+			}
+			@if (serverStarting()) {
+				<p class="banner">Server startet …</p>
+			}
+
+			<p class="mp__meta">Raum {{ v.code }} · Du bist {{ v.self.name }}</p>
+
+			<p class="turn" aria-live="polite">
+				@if (isMyTurn()) {
+					Du bist dran.
+				} @else {
+					{{ currentPlayerName() }} ist dran.
+				}
+			</p>
+
+			@if (v.tresWindow) {
+				<div class="tres-banner" role="status" aria-live="assertive">
+					<span>Nur noch eine Karte! {{ tresSeconds() }} s</span>
+					<button type="button" class="button button--primary" (click)="callTres()">
+						Tres! rufen
+					</button>
+				</div>
+			}
+
+			@if (tresAnnouncement(); as announcement) {
+				<p class="announcement" role="status">{{ announcement }}</p>
+			}
+
+			<section class="opponents" aria-label="Mitspielende">
+				@for (player of opponents(); track player.seat) {
+					<article class="opponent" [class.opponent--active]="player.isCurrent">
+						<div>
+							<strong>{{ player.name }}</strong>
+							<span class="opponent__meta">
+								{{ cardCountLabel(player.cardCount) }} · {{ playerLabel(player) }}
+							</span>
+						</div>
+						@if (player.hasTresWindow) {
+							<span class="badge">Tres!</span>
+						}
+					</article>
+				}
+			</section>
+
+			<section class="table-center" aria-label="Tischmitte">
+				<div class="pile">
+					<span class="pile__label">Nachziehen</span>
+					<div class="deck"><span>{{ v.deckCount }}</span></div>
+				</div>
+
+				<div class="pile">
+					<span class="pile__label">Ablage</span>
+					@if (v.discardTop; as top) {
+						<div class="discard" [attr.data-active-color]="v.activeColor">
+							<app-card [card]="top" />
+						</div>
+					}
+				</div>
+
+				<p class="status" [attr.data-active-color]="v.activeColor">
+					<span aria-hidden="true">{{ colorSymbols[v.activeColor] }}</span>
+					Farbe: {{ colorNames[v.activeColor] }}
+					<span class="status__direction">Richtung: {{ v.direction === 1 ? '↻' : '↺' }}</span>
+				</p>
+			</section>
+
+			<section class="actions" aria-label="Aktionen">
+				@if (mustTakePenalty()) {
+					<button type="button" class="button button--danger" (click)="takePenalty()">
+						Strafe aufnehmen ({{ v.pendingDraw }} Karten)
+					</button>
+				} @else if (canEndTurn()) {
+					<button type="button" class="button button--primary" (click)="endTurn()">
+						Zug beenden
+					</button>
+				} @else if (canDraw()) {
+					<button type="button" class="button button--primary" (click)="draw()">
+						Karte ziehen
+					</button>
+				} @else if (isMyTurn()) {
+					<p class="hint">Lege eine passende Karte.</p>
+				} @else {
+					<p class="hint">{{ currentPlayerName() }} ist dran …</p>
+				}
+			</section>
+
+			<section class="hand" aria-label="Deine Hand">
+				<h2 class="hand__title">Deine Hand ({{ v.hand.length }})</h2>
+				<div class="hand__cards">
+					@for (card of v.hand; track card.id) {
+						<button
+							type="button"
+							class="hand__card"
+							[class.hand__card--playable]="isPlayableId(card.id)"
+							[disabled]="!isPlayableId(card.id)"
+							[attr.aria-label]="cardAria(card)"
+							(click)="play(card)"
+						>
+							<app-card [card]="card" />
+						</button>
+					}
+				</div>
+			</section>
+
+			@if (error(); as message) {
+				<p class="error">{{ message }}</p>
+			}
+
+			@if (v.pendingWildCardId !== null && isMyTurn()) {
+				<div class="overlay" role="presentation">
+					<section class="dialog" role="dialog" aria-modal="true" aria-labelledby="mp-color-title">
+						<h2 id="mp-color-title">Farbe wählen</h2>
+						<div class="color-grid">
+							@for (color of colors; track color) {
+								<button
+									type="button"
+									class="color-button"
+									[attr.data-color]="color"
+									autofocus
+									(click)="chooseColor(color)"
+								>
+									<span aria-hidden="true">{{ colorSymbols[color] }}</span>
+									{{ colorNames[color] }}
+								</button>
+							}
+						</div>
+					</section>
+				</div>
+			}
+		}
+	} @else if (hasSession()) {
+		<section class="panel">
+			<h1>Verbinde …</h1>
+			<p class="lead">Wiedereinstieg in den Raum.</p>
+			@if (error(); as message) {
+				<p class="error">{{ message }}</p>
+				<div class="actions">
+					<button type="button" class="button button--ghost" (click)="leaveToMenu()">
+						Zurück zum Menü
+					</button>
+				</div>
+			}
+		</section>
+	} @else {
+		<section class="panel">
+			<h1>Mehrspieler</h1>
+			<p class="lead">
+				Spielt zu zweit bis zu viert über einen Raumcode. Freie Plätze werden beim Start mit Bots gefüllt.
+			</p>
+
+			<label class="field">
+				<span>Dein Name</span>
+				<input
+					type="text"
+					maxlength="16"
+					[value]="name()"
+					(input)="name.set($any($event.target).value)"
+					autocomplete="nickname"
+				/>
+			</label>
+
+			@if (mode() === 'menu') {
+				<div class="actions">
+					<button type="button" class="button button--primary" (click)="showCreate()">
+						Raum erstellen
+					</button>
+					<button type="button" class="button button--ghost" (click)="showJoin()">
+						Raum beitreten
+					</button>
+				</div>
+			} @else if (mode() === 'create') {
+				<div class="choice" role="group" aria-label="Spielerzahl">
+					<span class="choice__label">Spieler gesamt</span>
+					<div class="choice__options">
+						@for (count of botOptions; track count) {
+							<button
+								type="button"
+								class="choice__option"
+								[class.choice__option--active]="totalPlayers() === count"
+								[attr.aria-pressed]="totalPlayers() === count"
+								(click)="totalPlayers.set(count)"
+							>
+								{{ count }}
+							</button>
+						}
+					</div>
+				</div>
+
+				<div class="choice" role="group" aria-label="Schwierigkeit">
+					<span class="choice__label">Bot-Schwierigkeit</span>
+					<div class="choice__options">
+						@for (level of difficulties; track level) {
+							<button
+								type="button"
+								class="choice__option choice__option--wide"
+								[class.choice__option--active]="difficulty() === level"
+								[attr.aria-pressed]="difficulty() === level"
+								(click)="difficulty.set(level)"
+							>
+								{{ difficultyNames[level] }}
+							</button>
+						}
+					</div>
+				</div>
+
+				<div class="actions">
+					<button
+						type="button"
+						class="button button--primary"
+						[disabled]="busy() || name().trim().length === 0"
+						(click)="createRoom()"
+					>
+						Raum erstellen
+					</button>
+					<button type="button" class="button button--ghost" (click)="mode.set('menu')">
+						Zurück
+					</button>
+				</div>
+			} @else {
+				<label class="field">
+					<span>Raumcode</span>
+					<input
+						type="text"
+						maxlength="5"
+						autocapitalize="characters"
+						[value]="joinCode()"
+						(input)="joinCode.set($any($event.target).value.toUpperCase())"
+					/>
+				</label>
+
+				<div class="actions">
+					<button
+						type="button"
+						class="button button--primary"
+						[disabled]="busy() || name().trim().length === 0 || joinCode().trim().length !== 5"
+						(click)="joinRoom()"
+					>
+						Beitreten
+					</button>
+					<button type="button" class="button button--ghost" (click)="mode.set('menu')">
+						Zurück
+					</button>
+				</div>
+			}
+
+			@if (error(); as message) {
+				<p class="error">{{ message }}</p>
+			}
+		</section>
+	}
+</main>

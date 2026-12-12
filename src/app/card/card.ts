@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { Card, COLOR_NAMES, cardDescription } from '../game/cards';
+import { Card, COLOR_NAMES, cardDescription } from '../../../shared/game/cards';
 
 @Component({
 	selector: 'app-card',

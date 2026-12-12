@@ -1,5 +1,21 @@
 # Changelog – tres
 
+## [2026-12-12] – Epic 4
+
+- Mehrspieler über Raumcode für 2–4 Personen; freie Plätze werden beim Start mit Bots gefüllt
+- Gemeinsame Spiellogik für Client und Server unter `shared/game/` (keine doppelten Regeln)
+- Node-Server mit personalisierten Zuständen, Polling, Wiedereinstieg per Token und Bot-Übernahme nach Verbindungsverlust
+- „Tres!“-Fenster auch im Mehrspieler (2 Sekunden, serverseitig durchgesetzt)
+- Lobby mit Raumcode, Deployment-Konfiguration für Render und GitHub Pages
+
+## [2026-12-12] – Design-Polish
+
+- Karten haben überall dieselbe Größe (Hand, Ablage, Nachziehstapel) und springen beim Spielen nicht mehr
+- Karteninhalt skaliert passend zur Karte, dadurch einheitliche Proportionen bei jeder Fenstergröße
+- Spieltisch, Gegneranzeige, Zug-Anzeige, Aktionsfarbe und Handkarten optisch aufgewertet
+- Nicht spielbare Handkarten bleiben gut erkennbar statt stark ausgeblendet
+- Dialoge mit weichem, unscharfem Hintergrund
+
 ## [2026-12-12] – Epic 3
 
 - Drei Bot-Schwierigkeiten: Leicht, Normal, Stark (Stark spart Wild-Karten und nutzt Skip/Draw gezielt)
