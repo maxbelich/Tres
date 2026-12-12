@@ -1,0 +1,60 @@
+export type CardColor = 'red' | 'yellow' | 'green' | 'blue';
+export type CardFaceColor = CardColor | 'wild';
+export type CardType = 'number' | 'skip' | 'reverse' | 'draw-two' | 'wild' | 'wild-draw-four';
+
+export interface Card {
+	readonly id: string;
+	readonly color: CardFaceColor;
+	readonly type: CardType;
+	readonly value: number | null;
+}
+
+export const COLORS: readonly CardColor[] = ['red', 'yellow', 'green', 'blue'];
+
+export const COLOR_NAMES: Record<CardColor, string> = {
+	red: 'Rot',
+	yellow: 'Gelb',
+	green: 'Grün',
+	blue: 'Blau'
+};
+
+export const COLOR_SYMBOLS: Record<CardColor, string> = {
+	red: '●',
+	yellow: '▲',
+	green: '■',
+	blue: '◆'
+};
+
+/** Erzeugt das vollständige tres-Deck (108 Karten). */
+export function createDeck(): Card[] {
+	const cards: Card[] = [];
+
+	for (const color of COLORS) {
+		cards.push({ id: `${color}-number-0`, color, type: 'number', value: 0 });
+		for (let value = 1; value <= 9; value++) {
+			cards.push({ id: `${color}-number-${value}-a`, color, type: 'number', value });
+			cards.push({ id: `${color}-number-${value}-b`, color, type: 'number', value });
+		}
+		for (const type of ['skip', 'reverse', 'draw-two'] as const) {
+			cards.push({ id: `${color}-${type}-a`, color, type, value: null });
+			cards.push({ id: `${color}-${type}-b`, color, type, value: null });
+		}
+	}
+
+	for (let copy = 0; copy < 4; copy++) {
+		cards.push({ id: `wild-${copy}`, color: 'wild', type: 'wild', value: null });
+		cards.push({ id: `wild-draw-four-${copy}`, color: 'wild', type: 'wild-draw-four', value: null });
+	}
+
+	return cards;
+}
+
+/** Fisher-Yates-Mischung. Die Zufallsquelle ist injizierbar, damit Tests reproduzierbar sind. */
+export function shuffle<T>(items: readonly T[], random: () => number = Math.random): T[] {
+	const result = [...items];
+	for (let index = result.length - 1; index > 0; index--) {
+		const swapIndex = Math.floor(random() * (index + 1));
+		[result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+	}
+	return result;
+}

@@ -1,0 +1,85 @@
+:host {
+	display: block;
+}
+
+.card {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	width: 100%;
+	aspect-ratio: 2 / 3;
+	padding: 0.3rem 0.35rem;
+	border: 3px solid var(--card-color, #6b7280);
+	border-radius: 0.65rem;
+	background: #fffaf0;
+	box-shadow: 0 3px 8px rgb(0 0 0 / 0.35);
+	color: #1f2933;
+}
+
+.card[data-color='red'] {
+	--card-color: #b3261e;
+}
+
+.card[data-color='yellow'] {
+	--card-color: #8a6100;
+}
+
+.card[data-color='green'] {
+	--card-color: #1b6b42;
+}
+
+.card[data-color='blue'] {
+	--card-color: #1d4ed8;
+}
+
+.card[data-color='wild'] {
+	--card-color: #4b5563;
+	background: linear-gradient(140deg, #fffaf0 0%, #eef2ff 55%, #fdf2f8 100%);
+}
+
+.card__corner,
+.card__main {
+	color: var(--card-color);
+	font-weight: 800;
+	line-height: 1;
+}
+
+.card__corner {
+	font-size: 0.62rem;
+	letter-spacing: 0.02em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.card__main {
+	align-self: center;
+	font-size: clamp(1.35rem, 3.5vw, 2.1rem);
+}
+
+.card__caption {
+	font-size: 0.55rem;
+	line-height: 1.1;
+	text-align: center;
+	color: #3f3f46;
+}
+
+.card--back {
+	align-items: center;
+	justify-content: center;
+	border-color: #f0c987;
+	background:
+		repeating-linear-gradient(45deg, #7c2d12 0 6px, #9a3412 6px 12px);
+}
+
+.card--back__mark {
+	padding: 0.2rem 0.35rem;
+	border-radius: 0.3rem;
+	background: #fffaf0;
+	color: #7c2d12;
+	font-size: 0.55rem;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-transform: lowercase;
+}

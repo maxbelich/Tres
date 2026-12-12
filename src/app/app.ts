@@ -1,0 +1,147 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { CardComponent } from './card/card';
+import { RulesDialogComponent } from './rules-dialog/rules-dialog';
+import { Card, COLOR_NAMES, COLOR_SYMBOLS, COLORS } from './game/cards';
+import { GameService } from './game/game.service';
+import {
+	canDraw as canDrawFromState,
+	canEndTurn as canEndTurnFromState,
+	mustTakePenalty as mustTakePenaltyFromState,
+	playableCards,
+	topCard
+} from './game/game-logic';
+
+const CARD_BACK: Card = { id: 'back', color: 'wild', type: 'wild', value: null };
+
+@Component({
+	selector: 'app-root',
+	imports: [CardComponent, RulesDialogComponent],
+	templateUrl: './app.html',
+	styleUrl: './app.scss'
+})
+export class App {
+	private readonly game = inject(GameService);
+
+	readonly state = this.game.state;
+	readonly colors = COLORS;
+	readonly colorNames = COLOR_NAMES;
+	readonly colorSymbols = COLOR_SYMBOLS;
+	readonly cardBack = CARD_BACK;
+	readonly showRules = signal(false);
+
+	readonly top = computed(() => {
+		const state = this.state();
+		return state ? topCard(state) : undefined;
+	});
+
+	readonly opponents = computed(() => this.state()?.players.filter((player) => !player.isHuman) ?? []);
+
+	readonly humanPlayableIds = computed(() => {
+		const state = this.state();
+		if (!state) {
+			return new Set<string>();
+		}
+		return new Set(playableCards(state, 0).map((card) => card.id));
+	});
+
+	readonly isHumanTurn = computed(() => this.state()?.currentPlayer === 0);
+	readonly hasWinner = computed(() => this.state()?.winner !== null);
+
+	readonly canDraw = computed(() => {
+		const state = this.state();
+		return state !== null && canDrawFromState(state, 0);
+	});
+
+	readonly mustTakePenalty = computed(() => {
+		const state = this.state();
+		return state !== null && mustTakePenaltyFromState(state, 0);
+	});
+
+	readonly canEndTurn = computed(() => {
+		const state = this.state();
+		return state !== null && canEndTurnFromState(state, 0);
+	});
+
+	readonly pendingDraw = computed(() => this.state()?.pendingDraw ?? 0);
+	readonly deckCount = computed(() => this.state()?.deck.length ?? 0);
+
+	readonly currentPlayerName = computed(() => {
+		const state = this.state();
+		return state ? state.players[state.currentPlayer].name : '';
+	});
+
+	readonly winnerName = computed(() => {
+		const state = this.state();
+		return state && state.winner !== null ? state.players[state.winner].name : null;
+	});
+
+	readonly currentWildCard = computed(() => {
+		const state = this.state();
+		if (!state || state.pendingWildCardId === null) {
+			return null;
+		}
+		return state.players[0].hand.find((card) => card.id === state.pendingWildCardId) ?? null;
+	});
+
+	readonly directionHint = computed(() =>
+		this.state()?.direction === -1 ? 'Richtung: gegen den Uhrzeigersinn' : 'Richtung: im Uhrzeigersinn'
+	);
+
+	start(): void {
+		this.game.startGame(1);
+	}
+
+	play(cardId: string): void {
+		this.game.playHumanCard(cardId);
+	}
+
+	draw(): void {
+		this.game.drawHumanCard();
+	}
+
+	endTurn(): void {
+		this.game.endHumanTurn();
+	}
+
+	takePenalty(): void {
+		this.game.takeHumanPenalty();
+	}
+
+	chooseColor(color: (typeof COLORS)[number]): void {
+		this.game.chooseHumanColor(color);
+	}
+
+	cancelColor(): void {
+		this.game.cancelHumanColorChoice();
+	}
+
+	newRound(): void {
+		this.game.newRound();
+	}
+
+	backToStart(): void {
+		this.game.backToStart();
+	}
+
+	isPlayable(cardId: string): boolean {
+		return this.humanPlayableIds().has(cardId);
+	}
+
+	handCardLabel(card: Card): string {
+		const color = card.color === 'wild' ? 'Wild' : COLOR_NAMES[card.color];
+		switch (card.type) {
+			case 'number':
+				return `${color} ${card.value}`;
+			case 'skip':
+				return `${color} Aussetzen`;
+			case 'reverse':
+				return `${color} Drehen`;
+			case 'draw-two':
+				return `${color} Nachziehen zwei`;
+			case 'wild':
+				return 'Wild Farbe wählen';
+			case 'wild-draw-four':
+				return 'Wild Farbe plus vier';
+		}
+	}
+}

@@ -1,0 +1,29 @@
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+}
+
+body {
+	min-height: 100dvh;
+	background:
+		radial-gradient(circle at 50% 0%, #17382a 0%, #0b1e16 55%, #081510 100%);
+	color: #ecf5ef;
+	font-family:
+		system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+	outline-offset: 3px;
+}

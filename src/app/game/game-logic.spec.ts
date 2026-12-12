@@ -1,0 +1,325 @@
+import { describe, expect, it } from 'vitest';
+import { Card, CardColor, CardFaceColor, CardType } from './cards';
+import {
+	canDraw,
+	chooseWildColor,
+	createGame,
+	drawCard,
+	endTurn,
+	GameState,
+	isPlayable,
+	playCard,
+	playableCards,
+	takePenalty,
+	topCard
+} from './game-logic';
+
+function card(id: string, color: CardFaceColor, type: CardType = 'number', value: number | null = null): Card {
+	return { id, color, type, value };
+}
+
+interface StateOptions {
+	hands: Card[][];
+	discard: Card[];
+	currentPlayer?: number;
+	direction?: 1 | -1;
+	activeColor?: CardColor;
+	pendingDraw?: number;
+	deck?: Card[];
+	drawnCardId?: string | null;
+	pendingWildCardId?: string | null;
+	winner?: number | null;
+}
+
+function makeState(options: StateOptions): GameState {
+	const players = options.hands.map((hand, index) => ({
+		id: index,
+		name: `Spieler ${index + 1}`,
+		isHuman: index === 0,
+		hand
+	}));
+	const top = options.discard[options.discard.length - 1];
+	return {
+		players,
+		deck: options.deck ?? [],
+		discard: options.discard,
+		currentPlayer: options.currentPlayer ?? 0,
+		direction: options.direction ?? 1,
+		activeColor: options.activeColor ?? (top.color as CardColor),
+		pendingDraw: options.pendingDraw ?? 0,
+		drawnCardId: options.drawnCardId ?? null,
+		pendingWildCardId: options.pendingWildCardId ?? null,
+		winner: options.winner ?? null
+	};
+}
+
+const red5 = card('red-5', 'red', 'number', 5);
+const red9 = card('red-9', 'red', 'number', 9);
+const blue2 = card('blue-2', 'blue', 'number', 2);
+const green7 = card('green-7', 'green', 'number', 7);
+const yellow3 = card('yellow-3', 'yellow', 'number', 3);
+const redSkip = card('red-skip', 'red', 'skip');
+const blueSkip = card('blue-skip', 'blue', 'skip');
+const redReverse = card('red-reverse', 'red', 'reverse');
+const redDrawTwo = card('red-draw-two', 'red', 'draw-two');
+const blueDrawTwo = card('blue-draw-two', 'blue', 'draw-two');
+const wild = card('wild', 'wild', 'wild');
+const redWildDrawFour = card('red-wdf', 'wild', 'wild-draw-four');
+
+describe('createGame', () => {
+	it('verteilt sieben Karten pro Person und legt eine Zahlkarte offen ab', () => {
+		const game = createGame(['Du', 'Bot 1', 'Bot 2'], () => 0.42);
+
+		expect(game.players).toHaveLength(3);
+		for (const player of game.players) {
+			expect(player.hand).toHaveLength(7);
+		}
+		expect(topCard(game)?.type).toBe('number');
+		expect(game.discard).toHaveLength(1);
+		expect(game.pendingDraw).toBe(0);
+		expect(game.winner).toBeNull();
+
+		const totalCards =
+			game.deck.length + game.discard.length + game.players.reduce((sum, player) => sum + player.hand.length, 0);
+		expect(totalCards).toBe(108);
+	});
+});
+
+describe('isPlayable', () => {
+	it('erlaubt Farbe, Zahl, Symbol und Wild', () => {
+		expect(isPlayable(red9, red5, 'red', 0)).toBe(true);
+		expect(isPlayable(blue2, red5, 'red', 0)).toBe(false);
+		expect(isPlayable(card('blue-5', 'blue', 'number', 5), red5, 'red', 0)).toBe(true);
+		expect(isPlayable(blueSkip, redSkip, 'red', 0)).toBe(true);
+		expect(isPlayable(wild, red5, 'red', 0)).toBe(true);
+		expect(isPlayable(redWildDrawFour, red5, 'red', 0)).toBe(true);
+	});
+
+	it('beschränkt bei offener Strafe auf stapelbare Draw-Karten', () => {
+		expect(isPlayable(redDrawTwo, redDrawTwo, 'red', 2)).toBe(true);
+		expect(isPlayable(blueDrawTwo, redDrawTwo, 'red', 2)).toBe(true);
+		expect(isPlayable(redWildDrawFour, redDrawTwo, 'red', 2)).toBe(true);
+		expect(isPlayable(red9, redDrawTwo, 'red', 2)).toBe(false);
+		expect(isPlayable(redSkip, redDrawTwo, 'red', 2)).toBe(false);
+		expect(isPlayable(blueDrawTwo, redWildDrawFour, 'red', 4)).toBe(false);
+		expect(isPlayable(redWildDrawFour, redWildDrawFour, 'red', 4)).toBe(true);
+	});
+
+	it('richtet sich nach der obersten Draw-Karte, nicht nach der Strafsumme', () => {
+		expect(isPlayable(redWildDrawFour, redWildDrawFour, 'red', 6)).toBe(true);
+		expect(isPlayable(blueDrawTwo, redWildDrawFour, 'red', 6)).toBe(false);
+	});
+});
+
+describe('playCard', () => {
+	it('legt eine passende Karte ab und gibt den Zug weiter', () => {
+		const state = makeState({
+			hands: [[red9, blue2], [green7]],
+			discard: [red5]
+		});
+
+		const next = playCard(state, 0, 'red-9');
+
+		expect(next.players[0].hand).toHaveLength(1);
+		expect(topCard(next)?.id).toBe('red-9');
+		expect(next.currentPlayer).toBe(1);
+		expect(state.players[0].hand).toHaveLength(2);
+		expect(topCard(state)?.id).toBe('red-5');
+	});
+
+	it('ignoriert nicht passende Karten', () => {
+		const state = makeState({
+			hands: [[blue2], [green7]],
+			discard: [red5]
+		});
+
+		expect(playCard(state, 0, 'blue-2')).toBe(state);
+	});
+
+	it('überspringt bei Skip die nächste Person', () => {
+		const state = makeState({
+			hands: [[redSkip, blue2], [green7], [yellow3]],
+			discard: [red5]
+		});
+
+		const next = playCard(state, 0, 'red-skip');
+
+		expect(next.currentPlayer).toBe(2);
+	});
+
+	it('dreht bei Reverse die Richtung und überspringt bei zwei Spielern', () => {
+		const twoPlayers = makeState({
+			hands: [[redReverse, blue2], [green7]],
+			discard: [red5]
+		});
+
+		const next = playCard(twoPlayers, 0, 'red-reverse');
+
+		expect(next.direction).toBe(-1);
+		expect(next.currentPlayer).toBe(0);
+	});
+
+	it('dreht bei Reverse mit drei Spielern zur vorherigen Person', () => {
+		const state = makeState({
+			hands: [[redReverse, blue2], [green7], [yellow3]],
+			discard: [red5]
+		});
+
+		const next = playCard(state, 0, 'red-reverse');
+
+		expect(next.direction).toBe(-1);
+		expect(next.currentPlayer).toBe(2);
+	});
+
+	it('addiert bei Draw Two die offene Strafe und lässt farbunabhängig stapeln', () => {
+		const state = makeState({
+			hands: [[redDrawTwo, blue2], [blueDrawTwo, green7], [yellow3]],
+			discard: [red5]
+		});
+
+		const afterDrawTwo = playCard(state, 0, 'red-draw-two');
+
+		expect(afterDrawTwo.pendingDraw).toBe(2);
+		expect(afterDrawTwo.currentPlayer).toBe(1);
+		expect(playableCards(afterDrawTwo, 1).map((played) => played.id)).toEqual(['blue-draw-two']);
+
+		const afterStack = playCard(afterDrawTwo, 1, 'blue-draw-two');
+
+		expect(afterStack.pendingDraw).toBe(4);
+		expect(afterStack.currentPlayer).toBe(2);
+	});
+
+	it('erlaubt Draw Two nicht auf eine Wild Draw Four', () => {
+		const state = makeState({
+			hands: [[blueDrawTwo, redWildDrawFour], [green7]],
+			discard: [redWildDrawFour],
+			pendingDraw: 4,
+			activeColor: 'red'
+		});
+
+		expect(playableCards(state, 0).map((played) => played.id)).toEqual(['red-wdf']);
+	});
+
+	it('verlangt bei Wild zuerst eine Farbwahl', () => {
+		const state = makeState({
+			hands: [[wild, blue2], [green7]],
+			discard: [red5]
+		});
+
+		const pending = playCard(state, 0, 'wild');
+
+		expect(pending.pendingWildCardId).toBe('wild');
+		expect(topCard(pending)?.id).toBe('red-5');
+
+		const chosen = chooseWildColor(pending, 0, 'green');
+
+		expect(topCard(chosen)?.id).toBe('wild');
+		expect(chosen.activeColor).toBe('green');
+		expect(chosen.currentPlayer).toBe(1);
+	});
+
+	it('erkennt den Gewinn, bevor die Strafe der letzten Karte wirkt', () => {
+		const state = makeState({
+			hands: [[redDrawTwo], [green7]],
+			discard: [red5]
+		});
+
+		const next = playCard(state, 0, 'red-draw-two');
+
+		expect(next.winner).toBe(0);
+		expect(next.players[0].hand).toHaveLength(0);
+	});
+});
+
+describe('drawCard', () => {
+	it('zieht nicht, wenn eine passende Karte auf der Hand liegt', () => {
+		const state = makeState({
+			hands: [[red9], [green7]],
+			discard: [red5],
+			deck: [yellow3]
+		});
+
+		expect(canDraw(state, 0)).toBe(false);
+		expect(drawCard(state, 0)).toBe(state);
+	});
+
+	it('lässt eine passende gezogene Karte sofort spielen', () => {
+		const state = makeState({
+			hands: [[blue2], [green7]],
+			discard: [red5],
+			deck: [red9]
+		});
+
+		const next = drawCard(state, 0);
+
+		expect(next.drawnCardId).toBe('red-9');
+		expect(next.currentPlayer).toBe(0);
+		expect(next.players[0].hand).toHaveLength(2);
+
+		const ended = endTurn(next, 0);
+
+		expect(ended.currentPlayer).toBe(1);
+		expect(ended.drawnCardId).toBeNull();
+	});
+
+	it('gibt den Zug weiter, wenn die gezogene Karte nicht passt', () => {
+		const state = makeState({
+			hands: [[blue2], [green7]],
+			discard: [red5],
+			deck: [green7, yellow3]
+		});
+
+		const next = drawCard(state, 0);
+
+		expect(next.drawnCardId).toBeNull();
+		expect(next.currentPlayer).toBe(1);
+		expect(next.players[0].hand).toHaveLength(2);
+	});
+
+	it('mischt den Ablagestapel neu, wenn der Nachziehstapel leer ist', () => {
+		const state = makeState({
+			hands: [[blue2], [green7]],
+			discard: [green7, yellow3, red5],
+			deck: []
+		});
+
+		const next = drawCard(state, 0);
+
+		expect(next.players[0].hand).toHaveLength(2);
+		expect(next.deck).toHaveLength(1);
+		expect(next.discard).toHaveLength(1);
+		expect(topCard(next)?.id).toBe('red-5');
+	});
+
+	it('beendet den Zug ohne Ziehen, wenn gar keine Karte mehr vorhanden ist', () => {
+		const state = makeState({
+			hands: [[blue2], [green7]],
+			discard: [red5],
+			deck: []
+		});
+
+		const next = drawCard(state, 0);
+
+		expect(next.players[0].hand).toHaveLength(1);
+		expect(next.currentPlayer).toBe(1);
+	});
+});
+
+describe('takePenalty', () => {
+	it('nimmt die gesamte offene Strafe auf und setzt danach aus', () => {
+		const state = makeState({
+			hands: [[red5], [blue2], [green7]],
+			discard: [redDrawTwo],
+			currentPlayer: 1,
+			pendingDraw: 4,
+			activeColor: 'red',
+			deck: [yellow3, green7, red9, blue2, red5]
+		});
+
+		const next = takePenalty(state, 1);
+
+		expect(next.players[1].hand).toHaveLength(5);
+		expect(next.pendingDraw).toBe(0);
+		expect(next.currentPlayer).toBe(2);
+	});
+});

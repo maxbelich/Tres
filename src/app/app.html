@@ -1,0 +1,166 @@
+@if (!state()) {
+	<main class="screen screen--start">
+		<div class="panel">
+			<p class="brand">tres</p>
+			<h1>Kartenfarben-Duell</h1>
+			<p class="lead">
+				Lege passende Karten in Farbe oder Zahl ab, nutze Sonderkarten und sei die erste Person ohne
+				Handkarten.
+			</p>
+			<div class="actions">
+				<button type="button" class="button button--primary" (click)="start()">Spiel starten</button>
+				<button type="button" class="button button--ghost" (click)="showRules.set(true)">
+					Regeln
+				</button>
+			</div>
+		</div>
+	</main>
+} @else if (hasWinner()) {
+	<main class="screen screen--end">
+		<div class="panel">
+			<p class="brand">tres</p>
+			@if (winnerName() === 'Du') {
+				<h1>Gewonnen!</h1>
+				<p class="lead">Du hast als Erste:r alle Karten abgelegt.</p>
+			} @else {
+				<h1>{{ winnerName() }} gewinnt</h1>
+				<p class="lead">Die Runde ist vorbei. Noch einmal?</p>
+			}
+			<div class="actions">
+				<button type="button" class="button button--primary" (click)="newRound()">
+					Neue Runde
+				</button>
+				<button type="button" class="button button--ghost" (click)="backToStart()">
+					Einstellungen ändern
+				</button>
+			</div>
+		</div>
+	</main>
+} @else if (state(); as game) {
+	<main class="game">
+		<header class="topbar">
+			<span class="brand">tres</span>
+			<button type="button" class="button button--ghost button--small" (click)="showRules.set(true)">
+				Regeln
+			</button>
+		</header>
+
+		<p class="turn" aria-live="polite">
+			@if (isHumanTurn()) {
+				Du bist dran.
+			} @else {
+				{{ currentPlayerName() }} ist dran.
+			}
+		</p>
+
+		<section class="opponents" aria-label="Gegner">
+			@for (opponent of opponents(); track opponent.id) {
+				<article class="opponent" [class.opponent--active]="game.currentPlayer === opponent.id">
+					<div class="opponent__stack" aria-hidden="true">
+						@for (back of [0, 1, 2]; track back) {
+							<span class="opponent__back"></span>
+						}
+					</div>
+					<div class="opponent__info">
+						<strong>{{ opponent.name }}</strong>
+						<span>{{ opponent.hand.length }} Karten</span>
+					</div>
+				</article>
+			}
+		</section>
+
+		<section class="table-center" aria-label="Tischmitte">
+			<div class="pile">
+				<span class="pile__label">Nachziehen</span>
+				<div class="deck">
+					<app-card [card]="cardBack" [faceDown]="true" />
+					<span class="deck__count">{{ deckCount() }}</span>
+				</div>
+			</div>
+
+			<div class="pile">
+				<span class="pile__label">Ablage</span>
+				@if (top(); as topCard) {
+					<div class="discard" [attr.data-active-color]="game.activeColor">
+						<app-card [card]="topCard" />
+					</div>
+				}
+			</div>
+
+			<div class="status">
+				<p class="status__color" [attr.data-active-color]="game.activeColor">
+					<span aria-hidden="true">{{ colorSymbols[game.activeColor] }}</span>
+					Aktuelle Farbe: {{ colorNames[game.activeColor] }}
+				</p>
+				<p class="status__direction">{{ directionHint() }}</p>
+			</div>
+		</section>
+
+		<section class="actions" aria-label="Aktionen">
+			@if (mustTakePenalty()) {
+				<button type="button" class="button button--danger" (click)="takePenalty()">
+					Strafe aufnehmen ({{ pendingDraw() }} Karten)
+				</button>
+			} @else if (canEndTurn()) {
+				<button type="button" class="button button--primary" (click)="endTurn()">
+					Zug beenden
+				</button>
+			} @else if (canDraw()) {
+				<button type="button" class="button button--primary" (click)="draw()">
+					Karte ziehen
+				</button>
+			} @else if (isHumanTurn()) {
+				<p class="hint">Lege eine passende Karte.</p>
+			} @else {
+				<p class="hint">{{ currentPlayerName() }} überlegt …</p>
+			}
+		</section>
+
+		<section class="hand" aria-label="Deine Hand">
+			<h2 class="hand__title">Deine Hand ({{ game.players[0].hand.length }})</h2>
+			<div class="hand__cards">
+				@for (card of game.players[0].hand; track card.id) {
+					<button
+						type="button"
+						class="hand__card"
+						[class.hand__card--playable]="isPlayable(card.id)"
+						[disabled]="!isPlayable(card.id)"
+						[attr.aria-label]="handCardLabel(card)"
+						(click)="play(card.id)"
+					>
+						<app-card [card]="card" />
+					</button>
+				}
+			</div>
+		</section>
+	</main>
+}
+
+@if (showRules()) {
+	<app-rules-dialog (close)="showRules.set(false)" />
+}
+
+@if (currentWildCard(); as wildCard) {
+	<div class="overlay" role="presentation">
+		<section class="dialog" role="dialog" aria-modal="true" aria-labelledby="color-title">
+			<h2 id="color-title">Farbe wählen</h2>
+			<p class="dialog__hint">{{ handCardLabel(wildCard) }}: Welche Farbe gilt jetzt?</p>
+			<div class="color-grid">
+				@for (color of colors; track color) {
+					<button
+						type="button"
+						class="color-button"
+						[attr.data-color]="color"
+						(click)="chooseColor(color)"
+					>
+						<span aria-hidden="true">{{ colorSymbols[color] }}</span>
+						{{ colorNames[color] }}
+					</button>
+				}
+			</div>
+			<button type="button" class="button button--ghost" (click)="cancelColor()">
+				Abbrechen
+			</button>
+		</section>
+	</div>
+}
