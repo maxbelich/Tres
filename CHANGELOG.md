@@ -1,6 +1,16 @@
 # Changelog – tres
 
-## [2026-12-12]
+## [2026-12-12] – Epic 2
+
+- 1–3 Bots vor dem Spiel wählbar (Standard: 2)
+- Bot-Heuristik: Sonderkarten bevorzugt, eigene Mehrheitsfarbe gehalten, Stapeln (Draw Two vor Wild Draw Four)
+- „Tres!"-Ruf für die spielende Person mit 1,5-Sekunden-Fenster; vergessen kostet 2 Strafkarten
+- Bots rufen automatisch und werden angekündigt
+- Accessibility-Durchgang: Fokus in Dialogen, Escape zum Schließen, Live-Ansagen, Tooltips für Sonderkarten
+- Regel-Overlay um den Tres-Ruf erweitert
+- Sonderkarten-Tooltips und Bot-Auswahl im Start-Screen
+
+## [2026-12-12] – Epic 1
 
 - Spielkern für eine Partie gegen einen Platzhalter-Gegner hinzugefügt
 - Kartenverteilung mit 7 Handkarten je Person, Startkarte ist immer eine Zahlkarte

@@ -24,6 +24,10 @@ export interface GameState {
 	readonly drawnCardId: string | null;
 	/** Wild-Karte, die auf die Farbwahl wartet. */
 	readonly pendingWildCardId: string | null;
+	/** Die menschliche Person hat nur noch eine Karte und darf noch „Tres!" rufen. */
+	readonly tresWindow: boolean;
+	/** Person, die zuletzt „Tres!" gerufen hat (für die Anzeige). */
+	readonly lastTresCaller: number | null;
 	readonly winner: number | null;
 }
 
@@ -78,6 +82,8 @@ export function createGame(names: readonly string[], random: () => number = Math
 		pendingDraw: 0,
 		drawnCardId: null,
 		pendingWildCardId: null,
+		tresWindow: false,
+		lastTresCaller: null,
 		winner: null
 	};
 }
@@ -170,6 +176,7 @@ export function playCard(
 	);
 	const pendingDraw = isDrawCard(card) ? state.pendingDraw + drawAmount(card) : state.pendingDraw;
 
+	const oneCardLeft = hand.length === 1;
 	const nextState: GameState = {
 		...state,
 		players,
@@ -177,7 +184,9 @@ export function playCard(
 		pendingDraw,
 		activeColor: isWild ? chosenColor! : card.color,
 		drawnCardId: null,
-		pendingWildCardId: null
+		pendingWildCardId: null,
+		tresWindow: oneCardLeft && player.isHuman,
+		lastTresCaller: oneCardLeft && !player.isHuman ? playerIndex : null
 	};
 
 	if (hand.length === 0) {
@@ -216,6 +225,39 @@ export function cancelWildChoice(state: GameState): GameState {
 	return { ...state, pendingWildCardId: null };
 }
 
+/** Die menschliche Person ruft „Tres!" und vermeidet so die Strafkarten. */
+export function callTres(state: GameState): GameState {
+	if (!state.tresWindow) {
+		return state;
+	}
+	return { ...state, tresWindow: false, lastTresCaller: 0 };
+}
+
+/**
+ * Schließt das „Tres!"-Fenster. Wurde nicht gerufen und hat die Person weiterhin
+ * genau eine Karte, zieht sie zwei Strafkarten. Ändert sich die Handkartenzahl
+ * vorher (etwa durch eine Strafe), verfällt der Ruf ohne Strafe.
+ */
+export function closeTresWindow(state: GameState): GameState {
+	if (!state.tresWindow) {
+		return state;
+	}
+	const human = state.players[0];
+	if (state.winner !== null || human.hand.length !== 1) {
+		return { ...state, tresWindow: false };
+	}
+
+	const taken = takeCards(state.deck, state.discard, 2);
+	const players = addCardsToHand(state.players, 0, taken.cards);
+	return {
+		...state,
+		players,
+		deck: taken.deck,
+		discard: taken.discard,
+		tresWindow: false
+	};
+}
+
 /** Darf die Person nach einem Zug den Zug beenden? */
 export function canEndTurn(state: GameState, playerIndex: number): boolean {
 	return state.winner === null && state.currentPlayer === playerIndex && state.drawnCardId !== null;
@@ -237,7 +279,10 @@ export function drawCard(state: GameState, playerIndex: number): GameState {
 
 	const taken = takeCards(state.deck, state.discard, 1);
 	if (taken.cards.length === 0) {
-		return advanceTurn({ ...state, deck: taken.deck, discard: taken.discard }, 1);
+		return advanceTurn(
+			{ ...state, deck: taken.deck, discard: taken.discard, lastTresCaller: null },
+			1
+		);
 	}
 
 	const drawn = taken.cards[0];
@@ -247,7 +292,8 @@ export function drawCard(state: GameState, playerIndex: number): GameState {
 		...state,
 		players,
 		deck: taken.deck,
-		discard: taken.discard
+		discard: taken.discard,
+		lastTresCaller: null
 	};
 
 	if (isPlayable(drawn, top, state.activeColor, 0)) {
@@ -279,7 +325,8 @@ export function takePenalty(state: GameState, playerIndex: number): GameState {
 			deck: taken.deck,
 			discard: taken.discard,
 			pendingDraw: 0,
-			drawnCardId: null
+			drawnCardId: null,
+			lastTresCaller: null
 		},
 		1
 	);

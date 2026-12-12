@@ -56,4 +56,21 @@ export class CardComponent {
 		const value = card.type === 'number' ? String(card.value) : this.caption();
 		return `${colorName} ${value}`.trim();
 	});
+
+	readonly tooltip = computed(() => {
+		switch (this.card().type) {
+			case 'number':
+				return '';
+			case 'skip':
+				return 'Aussetzen: Die nächste Person setzt aus.';
+			case 'reverse':
+				return 'Drehen: Die Spielrichtung wechselt. Bei zwei Spielern setzt die nächste Person aus.';
+			case 'draw-two':
+				return 'Nachziehen: Die nächste Person nimmt 2 Karten und setzt aus.';
+			case 'wild':
+				return 'Farbe wählen: Du bestimmst die neue aktuelle Farbe.';
+			case 'wild-draw-four':
+				return 'Farbe + 4: Du wählst die Farbe, die nächste Person nimmt 4 Karten und setzt aus.';
+		}
+	});
 }

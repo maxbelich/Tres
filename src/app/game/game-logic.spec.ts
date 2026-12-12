@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { Card, CardColor, CardFaceColor, CardType } from './cards';
 import {
 	canDraw,
+	callTres,
 	chooseWildColor,
+	closeTresWindow,
 	createGame,
 	drawCard,
 	endTurn,
@@ -28,6 +30,8 @@ interface StateOptions {
 	deck?: Card[];
 	drawnCardId?: string | null;
 	pendingWildCardId?: string | null;
+	tresWindow?: boolean;
+	lastTresCaller?: number | null;
 	winner?: number | null;
 }
 
@@ -49,6 +53,8 @@ function makeState(options: StateOptions): GameState {
 		pendingDraw: options.pendingDraw ?? 0,
 		drawnCardId: options.drawnCardId ?? null,
 		pendingWildCardId: options.pendingWildCardId ?? null,
+		tresWindow: options.tresWindow ?? false,
+		lastTresCaller: options.lastTresCaller ?? null,
 		winner: options.winner ?? null
 	};
 }
@@ -57,6 +63,7 @@ const red5 = card('red-5', 'red', 'number', 5);
 const red9 = card('red-9', 'red', 'number', 9);
 const blue2 = card('blue-2', 'blue', 'number', 2);
 const green7 = card('green-7', 'green', 'number', 7);
+const green5 = card('green-5', 'green', 'number', 5);
 const yellow3 = card('yellow-3', 'yellow', 'number', 3);
 const redSkip = card('red-skip', 'red', 'skip');
 const blueSkip = card('blue-skip', 'blue', 'skip');
@@ -321,5 +328,82 @@ describe('takePenalty', () => {
 		expect(next.players[1].hand).toHaveLength(5);
 		expect(next.pendingDraw).toBe(0);
 		expect(next.currentPlayer).toBe(2);
+	});
+});
+
+describe('Tres-Ruf', () => {
+	it('öffnet das Fenster nach der vorletzten Karte der menschlichen Person', () => {
+		const state = makeState({
+			hands: [[red9, blue2], [green7]],
+			discard: [red5]
+		});
+
+		const next = playCard(state, 0, 'red-9');
+
+		expect(next.players[0].hand).toHaveLength(1);
+		expect(next.tresWindow).toBe(true);
+		expect(next.currentPlayer).toBe(1);
+	});
+
+	it('zieht zwei Strafkarten, wenn das Fenster ohne Ruf schließt', () => {
+		const state = makeState({
+			hands: [[blue2], [green7]],
+			discard: [red5],
+			currentPlayer: 1,
+			tresWindow: true,
+			deck: [yellow3, green7, red9]
+		});
+
+		const next = closeTresWindow(state);
+
+		expect(next.players[0].hand).toHaveLength(3);
+		expect(next.tresWindow).toBe(false);
+	});
+
+	it('verfällt ohne Strafe, wenn sich die Handkartenzahl vorher geändert hat', () => {
+		const state = makeState({
+			hands: [[blue2, green5], [green7]],
+			discard: [red5],
+			currentPlayer: 1,
+			tresWindow: true
+		});
+
+		const next = closeTresWindow(state);
+
+		expect(next.players[0].hand).toHaveLength(2);
+		expect(next.tresWindow).toBe(false);
+	});
+
+	it('verhindert die Strafe, wenn rechtzeitig gerufen wurde', () => {
+		const state = makeState({
+			hands: [[blue2], [green7]],
+			discard: [red5],
+			currentPlayer: 1,
+			tresWindow: true,
+			deck: [yellow3, green7]
+		});
+
+		const called = callTres(state);
+
+		expect(called.tresWindow).toBe(false);
+		expect(called.lastTresCaller).toBe(0);
+
+		const closed = closeTresWindow(called);
+
+		expect(closed.players[0].hand).toHaveLength(1);
+	});
+
+	it('lässt Bots automatisch rufen', () => {
+		const state = makeState({
+			hands: [[red9], [green5, blue2]],
+			discard: [red5],
+			currentPlayer: 1
+		});
+
+		const next = playCard(state, 1, 'green-5');
+
+		expect(next.players[1].hand).toHaveLength(1);
+		expect(next.tresWindow).toBe(false);
+		expect(next.lastTresCaller).toBe(1);
 	});
 });

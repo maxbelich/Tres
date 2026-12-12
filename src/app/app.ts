@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { CardComponent } from './card/card';
 import { RulesDialogComponent } from './rules-dialog/rules-dialog';
 import { Card, COLOR_NAMES, COLOR_SYMBOLS, COLORS } from './game/cards';
@@ -28,6 +28,8 @@ export class App {
 	readonly colorSymbols = COLOR_SYMBOLS;
 	readonly cardBack = CARD_BACK;
 	readonly showRules = signal(false);
+	readonly botOptions = [1, 2, 3] as const;
+	readonly selectedBots = signal(2);
 
 	readonly top = computed(() => {
 		const state = this.state();
@@ -87,8 +89,36 @@ export class App {
 		this.state()?.direction === -1 ? 'Richtung: gegen den Uhrzeigersinn' : 'Richtung: im Uhrzeigersinn'
 	);
 
+	readonly tresOpen = computed(() => this.state()?.tresWindow ?? false);
+
+	readonly tresAnnouncement = computed(() => {
+		const state = this.state();
+		if (!state || state.lastTresCaller === null) {
+			return null;
+		}
+		const caller = state.players[state.lastTresCaller];
+		return caller.isHuman ? 'Du hast „Tres!" gerufen.' : `${caller.name} ruft „Tres!"`;
+	});
+
 	start(): void {
-		this.game.startGame(1);
+		this.game.startGame(this.selectedBots());
+	}
+
+	selectBots(count: number): void {
+		this.selectedBots.set(count);
+	}
+
+	callTres(): void {
+		this.game.callHumanTres();
+	}
+
+	@HostListener('document:keydown.escape')
+	handleEscape(): void {
+		if (this.currentWildCard()) {
+			this.cancelColor();
+			return;
+		}
+		this.showRules.set(false);
 	}
 
 	play(cardId: string): void {

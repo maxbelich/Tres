@@ -1,0 +1,106 @@
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { describe, expect, it, vi } from 'vitest';
+import { App } from './app';
+import { GameService } from './game/game.service';
+import { GameState } from './game/game-logic';
+import { Card } from './game/cards';
+
+function card(id: string, color: Card['color'], type: Card['type'] = 'number', value: number | null = null): Card {
+	return { id, color, type, value };
+}
+
+function baseState(overrides: Partial<GameState> = {}): GameState {
+	return {
+		players: [
+			{ id: 0, name: 'Du', isHuman: true, hand: [card('blue-2', 'blue', 'number', 2)] },
+			{
+				id: 1,
+				name: 'Bot 1',
+				isHuman: false,
+				hand: [card('green-7', 'green', 'number', 7), card('yellow-3', 'yellow', 'number', 3)]
+			}
+		],
+		deck: [card('red-9', 'red', 'number', 9)],
+		discard: [card('red-5', 'red', 'number', 5)],
+		currentPlayer: 1,
+		direction: 1,
+		activeColor: 'red',
+		pendingDraw: 0,
+		drawnCardId: null,
+		pendingWildCardId: null,
+		tresWindow: false,
+		lastTresCaller: null,
+		winner: null,
+		...overrides
+	};
+}
+
+function setup(state: GameState | null) {
+	const fake = {
+		state: signal<GameState | null>(state).asReadonly(),
+		startGame: vi.fn(),
+		newRound: vi.fn(),
+		backToStart: vi.fn(),
+		playHumanCard: vi.fn(),
+		chooseHumanColor: vi.fn(),
+		cancelHumanColorChoice: vi.fn(),
+		callHumanTres: vi.fn(),
+		drawHumanCard: vi.fn(),
+		endHumanTurn: vi.fn(),
+		takeHumanPenalty: vi.fn()
+	};
+
+	TestBed.configureTestingModule({
+		imports: [App],
+		providers: [{ provide: GameService, useValue: fake as unknown as GameService }]
+	});
+
+	const fixture = TestBed.createComponent(App);
+	fixture.detectChanges();
+	return { fixture, fake };
+}
+
+describe('App – Tres-Ruf', () => {
+	it('zeigt den Tres-Button nur bei offenem Fenster und ruft die Logik auf', () => {
+		const { fixture, fake } = setup(baseState({ tresWindow: true }));
+
+		const button = fixture.nativeElement.querySelector('.tres-button') as HTMLButtonElement | null;
+		expect(button).not.toBeNull();
+		expect(button?.textContent).toContain('Tres');
+
+		button?.click();
+
+		expect(fake.callHumanTres).toHaveBeenCalledTimes(1);
+	});
+
+	it('blendet den Tres-Button ohne offenes Fenster aus', () => {
+		const { fixture } = setup(baseState({ tresWindow: false }));
+
+		expect(fixture.nativeElement.querySelector('.tres-button')).toBeNull();
+	});
+});
+
+describe('App – Start', () => {
+	it('startet mit zwei Bots als Standard', () => {
+		const { fixture, fake } = setup(null);
+
+		const startButton = fixture.nativeElement.querySelector('.actions .button--primary') as HTMLButtonElement;
+		startButton.click();
+
+		expect(fake.startGame).toHaveBeenCalledWith(2);
+	});
+
+	it('übernimmt die gewählte Bot-Anzahl', () => {
+		const { fixture, fake } = setup(null);
+
+		const options = fixture.nativeElement.querySelectorAll('.bot-choice__option') as NodeListOf<HTMLButtonElement>;
+		options[2].click();
+		fixture.detectChanges();
+
+		const startButton = fixture.nativeElement.querySelector('.actions .button--primary') as HTMLButtonElement;
+		startButton.click();
+
+		expect(fake.startGame).toHaveBeenCalledWith(3);
+	});
+});

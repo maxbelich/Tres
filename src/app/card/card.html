@@ -1,7 +1,12 @@
 @if (faceDown()) {
 	<div class="card card--back" aria-hidden="true"><span class="card--back__mark">tres</span></div>
 } @else {
-	<div class="card" [attr.data-color]="card().color" [attr.aria-label]="ariaLabel()">
+	<div
+		class="card"
+		[attr.data-color]="card().color"
+		[attr.aria-label]="ariaLabel()"
+		[attr.title]="tooltip() || null"
+	>
 		<span class="card__corner" aria-hidden="true">{{ colorSymbol() }}</span>
 		<span class="card__main" aria-hidden="true">{{ mainSymbol() }}</span>
 		@if (caption(); as text) {
