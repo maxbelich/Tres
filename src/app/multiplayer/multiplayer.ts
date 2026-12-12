@@ -36,8 +36,10 @@ import {
 	viewCanEndTurn,
 	viewIsMyTurn,
 	viewMustTakePenalty,
-	viewPlayableCards
+	viewPlayableCards,
+	viewPlayablePairs
 } from '../../../shared/game/room-types';
+import { PlayablePair } from '../../../shared/game/game-logic';
 
 const CARD_BACK: Card = { id: 'back', color: 'wild', type: 'wild', value: null };
 
@@ -166,6 +168,20 @@ export class MultiplayerComponent {
 	readonly playableIds = computed(() => {
 		const view = this.view();
 		return view ? new Set(viewPlayableCards(view).map((card) => card.id)) : new Set<string>();
+	});
+
+	readonly playablePairs = computed<readonly PlayablePair[]>(() => {
+		const view = this.view();
+		return view ? viewPlayablePairs(view) : [];
+	});
+
+	readonly pairCardIds = computed(() => {
+		const ids = new Set<string>();
+		for (const pair of this.playablePairs()) {
+			ids.add(pair.cardIds[0]);
+			ids.add(pair.cardIds[1]);
+		}
+		return ids;
 	});
 
 	readonly canDraw = computed(() => {
@@ -382,6 +398,11 @@ export class MultiplayerComponent {
 		void this.mp.send({ type: 'play', cardId: card.id });
 	}
 
+	playPair(pair: PlayablePair): void {
+		this.sound.playPair();
+		void this.mp.send({ type: 'play-pair', cardIds: pair.cardIds });
+	}
+
 	chooseColor(color: (typeof COLORS)[number]): void {
 		this.sound.playCard();
 		void this.mp.send({ type: 'color', color });
@@ -476,6 +497,14 @@ export class MultiplayerComponent {
 
 	isPlayableId(cardId: string): boolean {
 		return this.playableIds().has(cardId);
+	}
+
+	isInPlayablePair(cardId: string): boolean {
+		return this.pairCardIds().has(cardId);
+	}
+
+	cardDisplayLabel(card: Card): string {
+		return cardLabel(card);
 	}
 
 	cardAria(card: Card): string {

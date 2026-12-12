@@ -27,6 +27,8 @@ import {
 	canEndTurn as canEndTurnFromState,
 	mustTakePenalty as mustTakePenaltyFromState,
 	playableCards,
+	playablePairs,
+	PlayablePair,
 	topCard
 } from '../../shared/game/game-logic';
 
@@ -115,6 +117,20 @@ export class App {
 			return new Set<string>();
 		}
 		return new Set(playableCards(state, 0).map((card) => card.id));
+	});
+
+	readonly humanPlayablePairs = computed<readonly PlayablePair[]>(() => {
+		const state = this.state();
+		return state ? playablePairs(state, 0) : [];
+	});
+
+	readonly humanPairCardIds = computed(() => {
+		const ids = new Set<string>();
+		for (const pair of this.humanPlayablePairs()) {
+			ids.add(pair.cardIds[0]);
+			ids.add(pair.cardIds[1]);
+		}
+		return ids;
 	});
 
 	readonly isHumanTurn = computed(() => this.state()?.currentPlayer === 0);
@@ -247,6 +263,10 @@ export class App {
 		this.game.playHumanCard(cardId);
 	}
 
+	playPair(pair: PlayablePair): void {
+		this.game.playHumanPair?.(pair.cardIds);
+	}
+
 	clickDeck(): void {
 		if (this.mustTakePenalty()) {
 			this.takePenalty();
@@ -291,6 +311,14 @@ export class App {
 
 	isPlayable(cardId: string): boolean {
 		return this.humanPlayableIds().has(cardId);
+	}
+
+	isInPlayablePair(cardId: string): boolean {
+		return this.humanPairCardIds().has(cardId);
+	}
+
+	pairButtonLabel(pair: PlayablePair): string {
+		return `2× ${cardLabel(pair.card)} ablegen`;
 	}
 
 	handCardLabel(card: Card): string {

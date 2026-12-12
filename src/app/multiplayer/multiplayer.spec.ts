@@ -332,4 +332,41 @@ describe('MultiplayerComponent', () => {
 		expect(fixture.nativeElement.querySelector('.opponent--tres')).not.toBeNull();
 		fixture.destroy();
 	});
+
+	it('markiert Zwillinge mit 2× und sendet play-pair beim Klick auf den Doppelzug-Button', () => {
+		const view = baseView({
+			status: 'playing',
+			players: [
+				{
+					seat: 0,
+					name: 'Max',
+					cardCount: 2,
+					score: 0,
+					isBot: false,
+					connected: true,
+					isCurrent: true,
+					hasTresWindow: false
+				},
+				{
+					seat: 1,
+					name: 'Alex',
+					cardCount: 2,
+					score: 0,
+					isBot: false,
+					connected: true,
+					isCurrent: false,
+					hasTresWindow: false
+				}
+			],
+			hand: [card('red-9-a', 'red', 9), card('red-9-b', 'red', 9)]
+		});
+		const { fixture, sent } = setup(view);
+
+		expect(fixture.nativeElement.querySelectorAll('.hand__card--pair')).toHaveLength(2);
+		const pairBtn = fixture.nativeElement.querySelector('.button--pair') as HTMLButtonElement;
+		pairBtn.click();
+
+		expect(sent).toEqual([{ type: 'play-pair', cardIds: ['red-9-a', 'red-9-b'] }]);
+		fixture.destroy();
+	});
 });

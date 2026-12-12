@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Card, CardColor } from '../shared/game/cards';
-import { BotDifficulty, chooseBotCard, chooseBotColor } from '../shared/game/bot';
+import { BotDifficulty, chooseBotCard, chooseBotColor, chooseBotPair } from '../shared/game/bot';
 import {
 	GameState,
 	RoundScore,
@@ -13,6 +13,7 @@ import {
 	drawCard,
 	endTurn,
 	playCard,
+	playPair,
 	takePenalty
 } from '../shared/game/game-logic';
 import { PlayerAction, PublicPlayer, RoomStatus, RoomView } from '../shared/game/room-types';
@@ -291,6 +292,9 @@ export class RoomRegistry {
 			case 'play':
 				game = playCard(game, seat.index, action.cardId, action.color);
 				break;
+			case 'play-pair':
+				game = playPair(game, seat.index, action.cardIds);
+				break;
 			case 'color':
 				game = chooseWildColor(game, seat.index, action.color);
 				break;
@@ -419,13 +423,18 @@ export class RoomRegistry {
 				? this.botPlay(state, playerIndex, drawn, room.difficulty)
 				: endTurn(state, playerIndex);
 		} else {
-			const card = chooseBotCard(state, playerIndex, room.difficulty);
-			if (card) {
-				state = this.botPlay(state, playerIndex, card, room.difficulty);
-			} else if (state.pendingDraw > 0) {
-				state = takePenalty(state, playerIndex);
+			const pair = chooseBotPair(state, playerIndex, room.difficulty);
+			if (pair) {
+				state = playPair(state, playerIndex, pair.cardIds);
 			} else {
-				state = drawCard(state, playerIndex);
+				const card = chooseBotCard(state, playerIndex, room.difficulty);
+				if (card) {
+					state = this.botPlay(state, playerIndex, card, room.difficulty);
+				} else if (state.pendingDraw > 0) {
+					state = takePenalty(state, playerIndex);
+				} else {
+					state = drawCard(state, playerIndex);
+				}
 			}
 		}
 

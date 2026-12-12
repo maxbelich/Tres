@@ -68,6 +68,12 @@ export class SoundService {
 		this.tone(420, 0.06, 'triangle', 0.14, 520);
 	}
 
+	/** Doppelter Karten-Klick für einen Zwillings-Doppelzug (2×). */
+	playPair(): void {
+		this.tone(420, 0.055, 'triangle', 0.15, 520, 0);
+		this.tone(540, 0.075, 'triangle', 0.17, 680, 0.065);
+	}
+
 	drawCard(): void {
 		this.tone(260, 0.065, 'sine', 0.11, 340);
 	}

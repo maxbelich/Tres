@@ -268,6 +268,134 @@ export function playCard(
 	};
 }
 
+export interface PlayablePair {
+	readonly cardIds: readonly [string, string];
+	readonly card: Card;
+}
+
+/** Findet alle spielbaren Zwillingspaare (2 identische Zahlenkarten gleicher Farbe) auf der Hand. */
+export function playablePairsFromHand(
+	hand: readonly Card[],
+	top: Card | undefined,
+	activeColor: CardColor,
+	pendingDraw: number
+): readonly PlayablePair[] {
+	if (!top || pendingDraw > 0) {
+		return [];
+	}
+	const buckets = new Map<string, Card[]>();
+	for (const card of hand) {
+		if (card.type !== 'number' || card.value === null) {
+			continue;
+		}
+		if (!isPlayable(card, top, activeColor, 0)) {
+			continue;
+		}
+		const key = `${card.color}:${card.value}`;
+		const list = buckets.get(key);
+		if (list) {
+			list.push(card);
+		} else {
+			buckets.set(key, [card]);
+		}
+	}
+
+	const pairs: PlayablePair[] = [];
+	for (const cards of buckets.values()) {
+		if (cards.length >= 2) {
+			pairs.push({
+				cardIds: [cards[0].id, cards[1].id],
+				card: cards[0]
+			});
+		}
+	}
+	return pairs;
+}
+
+export function playablePairs(state: GameState, playerIndex: number): readonly PlayablePair[] {
+	if (
+		state.winner !== null ||
+		state.currentPlayer !== playerIndex ||
+		state.pendingWildCardId !== null ||
+		state.pendingDraw > 0
+	) {
+		return [];
+	}
+	return playablePairsFromHand(
+		state.players[playerIndex].hand,
+		topCard(state),
+		state.activeColor,
+		state.pendingDraw
+	);
+}
+
+/**
+ * Legt zwei identische Zahlenkarten (gleiche Farbe und gleiche Zahl) gleichzeitig ab.
+ * Ungültige Züge geben den Zustand unverändert zurück.
+ */
+export function playPair(
+	state: GameState,
+	playerIndex: number,
+	cardIds: readonly [string, string]
+): GameState {
+	if (
+		state.winner !== null ||
+		state.currentPlayer !== playerIndex ||
+		state.pendingWildCardId !== null ||
+		state.pendingDraw > 0
+	) {
+		return state;
+	}
+	if (cardIds[0] === cardIds[1]) {
+		return state;
+	}
+
+	const player = state.players[playerIndex];
+	const first = player.hand.find((handCard) => handCard.id === cardIds[0]);
+	const second = player.hand.find((handCard) => handCard.id === cardIds[1]);
+	const top = topCard(state);
+	if (
+		!first ||
+		!second ||
+		!top ||
+		first.type !== 'number' ||
+		second.type !== 'number' ||
+		first.color !== second.color ||
+		first.value !== second.value ||
+		!isPlayable(first, top, state.activeColor, 0)
+	) {
+		return state;
+	}
+
+	const hand = player.hand.filter(
+		(handCard) => handCard.id !== first.id && handCard.id !== second.id
+	);
+	const players = state.players.map((current, index) =>
+		index === playerIndex ? { ...current, hand } : current
+	);
+	const oneCardLeft = hand.length === 1;
+	const nextState: GameState = {
+		...state,
+		players,
+		discard: [...state.discard, first, second],
+		activeColor: first.color as CardColor,
+		drawnCardId: null,
+		pendingWildCardId: null,
+		tresWindowPlayer: oneCardLeft && player.isHuman ? playerIndex : null,
+		lastTresCaller: oneCardLeft && !player.isHuman ? playerIndex : null,
+		lastAction: `${player.name} legt 2× ${cardLabel(first)} ab!`
+	};
+
+	if (hand.length === 0) {
+		return { ...nextState, winner: playerIndex };
+	}
+
+	return {
+		...nextState,
+		currentPlayer: nextPlayer(state.currentPlayer, 1, state.direction, state.players.length)
+	};
+}
+
 /** Schließt die Farbwahl einer Wild-Karte ab. */
 export function chooseWildColor(state: GameState, playerIndex: number, color: CardColor): GameState {
 	if (state.pendingWildCardId === null || state.currentPlayer !== playerIndex) {

@@ -12,7 +12,9 @@ import {
 	GameState,
 	isPlayable,
 	playCard,
+	playPair,
 	playableCards,
+	playablePairs,
 	takePenalty,
 	topCard
 } from './game-logic';
@@ -512,5 +514,59 @@ describe('Punktewertung & Sortierung', () => {
 			'red-wdf'
 		]);
 		expect(unsorted[0].id).toBe('wild');
+	});
+});
+
+describe('Doppelzug (2× identische Zahlenkarten)', () => {
+	const red5a = card('red-5-a', 'red', 'number', 5);
+	const red5b = card('red-5-b', 'red', 'number', 5);
+	const redSkipA = card('red-skip-a', 'red', 'skip');
+	const redSkipB = card('red-skip-b', 'red', 'skip');
+
+	it('erkennt identische spielbare Zahlenpaare und ignoriert ungleiche Farben oder Sonderkarten', () => {
+		const state = makeState({
+			hands: [[red5a, red5b, green5, redSkipA, redSkipB], [blue2]],
+			discard: [red9]
+		});
+
+		const pairs = playablePairs(state, 0);
+		expect(pairs).toHaveLength(1);
+		expect(pairs[0].cardIds).toEqual(['red-5-a', 'red-5-b']);
+	});
+
+	it('legt beide identischen Zahlenkarten auf einmal ab und erkennt Sieg bei 0 Restkarten', () => {
+		const state = makeState({
+			hands: [[red5a, red5b], [blue2]],
+			discard: [red9]
+		});
+
+		const next = playPair(state, 0, ['red-5-a', 'red-5-b']);
+
+		expect(next.winner).toBe(0);
+		expect(next.players[0].hand).toHaveLength(0);
+		expect(next.discard).toHaveLength(3);
+	});
+
+	it('öffnet das Tres-Fenster, wenn nach dem Doppelzug genau 1 Karte bleibt', () => {
+		const state = makeState({
+			hands: [[red5a, red5b, blue2], [green7]],
+			discard: [red9]
+		});
+
+		const next = playPair(state, 0, ['red-5-a', 'red-5-b']);
+
+		expect(next.players[0].hand).toHaveLength(1);
+		expect(next.tresWindowPlayer).toBe(0);
+		expect(next.currentPlayer).toBe(1);
+	});
+
+	it('lehnt ungültige Paare (verschiedene Farben oder Sonderkarten) ab', () => {
+		const state = makeState({
+			hands: [[red5a, green5, redSkipA, redSkipB], [blue2]],
+			discard: [red9]
+		});
+
+		expect(playPair(state, 0, ['red-5-a', 'green-5'])).toBe(state);
+		expect(playPair(state, 0, ['red-skip-a', 'red-skip-b'])).toBe(state);
 	});
 });

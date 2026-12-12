@@ -223,6 +223,20 @@ function parseAction(value: unknown): PlayerAction {
 			}
 			return color === undefined ? { type: 'play', cardId } : { type: 'play', cardId, color };
 		}
+		case 'play-pair': {
+			const cardIds = action['cardIds'];
+			if (
+				!Array.isArray(cardIds) ||
+				cardIds.length !== 2 ||
+				typeof cardIds[0] !== 'string' ||
+				typeof cardIds[1] !== 'string' ||
+				cardIds[0].length === 0 ||
+				cardIds[1].length === 0
+			) {
+				throw new HttpError(400, 'invalid_action', 'Zwei gültige cardIds erwartet.');
+			}
+			return { type: 'play-pair', cardIds: [cardIds[0], cardIds[1]] };
+		}
 		case 'color': {
 			const color = action['color'];
 			if (!isColor(color)) {

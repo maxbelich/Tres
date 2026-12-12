@@ -1,11 +1,12 @@
 import { Card, CardColor } from './cards';
 import { BotDifficulty } from './bot';
-import { isPlayable, RoundScore } from './game-logic';
+import { isPlayable, PlayablePair, playablePairsFromHand, RoundScore } from './game-logic';
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
 export type PlayerAction =
 	| { type: 'play'; cardId: string; color?: CardColor }
+	| { type: 'play-pair'; cardIds: readonly [string, string] }
 	| { type: 'color'; color: CardColor }
 	| { type: 'cancel-wild' }
 	| { type: 'draw' }
@@ -66,6 +67,13 @@ export function viewPlayableCards(view: RoomView): readonly Card[] {
 	return view.hand.filter((card) =>
 		isPlayable(card, view.discardTop!, view.activeColor, view.pendingDraw)
 	);
+}
+
+export function viewPlayablePairs(view: RoomView): readonly PlayablePair[] {
+	if (!viewIsMyTurn(view) || view.pendingWildCardId !== null || view.pendingDraw > 0) {
+		return [];
+	}
+	return playablePairsFromHand(view.hand, view.discardTop ?? undefined, view.activeColor, view.pendingDraw);
 }
 
 export function viewCanDraw(view: RoomView): boolean {

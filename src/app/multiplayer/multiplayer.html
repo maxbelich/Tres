@@ -306,6 +306,20 @@
 					<button type="button" class="button button--primary" (click)="draw()">
 						Karte ziehen
 					</button>
+				} @else if (playablePairs().length > 0) {
+					<div class="pair-actions" role="group" aria-label="Doppelzug ablegen">
+						@for (pair of playablePairs(); track pair.cardIds[0]) {
+							<button
+								type="button"
+								class="button button--pair"
+								[attr.data-color]="pair.card.color"
+								(click)="playPair(pair)"
+							>
+								<span class="pair-pill" aria-hidden="true">2×</span>
+								{{ cardDisplayLabel(pair.card) }} ablegen
+							</button>
+						}
+					</div>
 				} @else if (isMyTurn()) {
 					<p class="hint">Lege eine passende Karte.</p>
 				} @else {
@@ -340,11 +354,15 @@
 							type="button"
 							class="hand__card"
 							[class.hand__card--playable]="isPlayableId(card.id)"
+							[class.hand__card--pair]="isInPlayablePair(card.id)"
 							[disabled]="!isPlayableId(card.id)"
 							[attr.aria-label]="cardAria(card)"
 							(click)="play(card)"
 						>
 							<app-card [card]="card" />
+							@if (isInPlayablePair(card.id)) {
+								<span class="hand__pair-badge" aria-hidden="true">2×</span>
+							}
 							@if (cardTooltip(card); as tip) {
 								<span class="hand__tooltip" aria-hidden="true">{{ tip }}</span>
 							}

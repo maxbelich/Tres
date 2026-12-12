@@ -1,5 +1,5 @@
 import { Card, CardColor, CardType, COLORS, cardPoints } from './cards';
-import { GameState, playableCards } from './game-logic';
+import { GameState, PlayablePair, playableCards, playablePairs } from './game-logic';
 
 export type BotDifficulty = 'easy' | 'normal' | 'strong';
 
@@ -42,6 +42,22 @@ export function chooseBotCard(
 	}
 
 	return normalChoice(state, playerIndex, options);
+}
+
+/** Wählt ein spielbares Zwillingspaar (auf Normal & Stark); Leicht nutzt keine Doppelzüge. */
+export function chooseBotPair(
+	state: GameState,
+	playerIndex: number,
+	difficulty: BotDifficulty = 'normal'
+): PlayablePair | null {
+	if (difficulty === 'easy' || state.pendingDraw > 0) {
+		return null;
+	}
+	const pairs = playablePairs(state, playerIndex);
+	if (pairs.length === 0) {
+		return null;
+	}
+	return [...pairs].sort((a, b) => cardPoints(b.card) - cardPoints(a.card))[0];
 }
 
 /** Wählt für Wild-Karten die Farbe; Leicht wählt zufällig. */

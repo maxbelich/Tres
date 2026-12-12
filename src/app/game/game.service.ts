@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Card, CardColor } from '../../../shared/game/cards';
-import { BotDifficulty, chooseBotCard, chooseBotColor } from '../../../shared/game/bot';
+import { BotDifficulty, chooseBotCard, chooseBotColor, chooseBotPair } from '../../../shared/game/bot';
 import {
 	calculateRoundScore,
 	callTres,
@@ -12,6 +12,7 @@ import {
 	endTurn,
 	GameState,
 	playCard,
+	playPair,
 	RoundScore,
 	takePenalty
 } from '../../../shared/game/game-logic';
@@ -147,6 +148,20 @@ export class GameService {
 		const next = playCard(state, 0, cardId);
 		if (next !== state && next.pendingWildCardId === null) {
 			this.sound.playCard();
+		}
+		this.applyState(next);
+		this.scheduleBotTurn();
+		this.scheduleTresClose();
+	}
+
+	playHumanPair(cardIds: readonly [string, string]): void {
+		const state = this.prepareHumanAction();
+		if (!state) {
+			return;
+		}
+		const next = playPair(state, 0, cardIds);
+		if (next !== state) {
+			this.sound.playPair();
 		}
 		this.applyState(next);
 		this.scheduleBotTurn();
@@ -401,19 +416,28 @@ export class GameService {
 				this.sound.playCard();
 			}
 		} else {
-			const card = chooseBotCard(state, playerIndex, this.activeDifficulty);
-			if (card) {
-				const next = this.playBotCard(state, playerIndex, card);
+			const pair = chooseBotPair(state, playerIndex, this.activeDifficulty);
+			if (pair) {
+				const next = playPair(state, playerIndex, pair.cardIds);
 				this.applyState(next);
 				if (!this.justTriggeredTres && next.winner === null) {
-					this.sound.playCard();
+					this.sound.playPair();
 				}
-			} else if (state.pendingDraw > 0) {
-				this.sound.penalty();
-				this.applyState(takePenalty(state, playerIndex));
 			} else {
-				this.sound.drawCard();
-				this.applyState(drawCard(state, playerIndex));
+				const card = chooseBotCard(state, playerIndex, this.activeDifficulty);
+				if (card) {
+					const next = this.playBotCard(state, playerIndex, card);
+					this.applyState(next);
+					if (!this.justTriggeredTres && next.winner === null) {
+						this.sound.playCard();
+					}
+				} else if (state.pendingDraw > 0) {
+					this.sound.penalty();
+					this.applyState(takePenalty(state, playerIndex));
+				} else {
+					this.sound.drawCard();
+					this.applyState(drawCard(state, playerIndex));
+				}
 			}
 		}
 

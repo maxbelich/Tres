@@ -55,6 +55,7 @@ function setup(state: GameState | null) {
 		selectDifficulty: vi.fn(),
 		toggleSortHand: vi.fn(),
 		playHumanCard: vi.fn(),
+		playHumanPair: vi.fn(),
 		chooseHumanColor: vi.fn(),
 		cancelHumanColorChoice: vi.fn(),
 		callHumanTres: vi.fn(),
@@ -190,5 +191,35 @@ describe('App – Start', () => {
 		expect(stamp).not.toBeNull();
 		expect(stamp?.textContent).toContain('TRES!');
 		expect(stamp?.textContent).toContain('Bot 1');
+	});
+
+	it('markiert spielbare Zahlen-Zwillinge mit 2× und legt beide über den Doppelzug-Button ab', () => {
+		const { fixture, fake } = setup(
+			baseState({
+				currentPlayer: 0,
+				players: [
+					{
+						id: 0,
+						name: 'Du',
+						isHuman: true,
+						hand: [
+							card('red-7-a', 'red', 'number', 7),
+							card('red-7-b', 'red', 'number', 7),
+							card('blue-2', 'blue', 'number', 2)
+						]
+					},
+					{ id: 1, name: 'Bot 1', isHuman: false, hand: [card('green-7', 'green', 'number', 7)] }
+				]
+			})
+		);
+
+		const pairCards = fixture.nativeElement.querySelectorAll('.hand__card--pair');
+		expect(pairCards).toHaveLength(2);
+		const pairButton = fixture.nativeElement.querySelector('.button--pair') as HTMLButtonElement | null;
+		expect(pairButton).not.toBeNull();
+		expect(pairButton?.textContent).toContain('2×');
+
+		pairButton?.click();
+		expect(fake.playHumanPair).toHaveBeenCalledWith(['red-7-a', 'red-7-b']);
 	});
 });
