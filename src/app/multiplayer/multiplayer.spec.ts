@@ -362,11 +362,16 @@ describe('MultiplayerComponent', () => {
 		});
 		const { fixture, sent } = setup(view);
 
-		expect(fixture.nativeElement.querySelectorAll('.hand__card--pair')).toHaveLength(2);
+		const pairCards = fixture.nativeElement.querySelectorAll('.hand__card--pair') as NodeListOf<HTMLButtonElement>;
+		expect(pairCards).toHaveLength(2);
+
+		// Direkter Klick auf eine 2×-Handkarte sendet sofort play-pair für beide Karten
+		pairCards[0].click();
+		expect(sent).toEqual([{ type: 'play-pair', cardIds: ['red-9-a', 'red-9-b'] }]);
+
 		const pairBtn = fixture.nativeElement.querySelector('.button--pair') as HTMLButtonElement;
 		pairBtn.click();
-
-		expect(sent).toEqual([{ type: 'play-pair', cardIds: ['red-9-a', 'red-9-b'] }]);
+		expect(sent).toHaveLength(2);
 		fixture.destroy();
 	});
 });

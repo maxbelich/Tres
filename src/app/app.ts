@@ -260,6 +260,13 @@ export class App {
 	}
 
 	play(cardId: string): void {
+		const pair = this.humanPlayablePairs().find(
+			(entry) => entry.cardIds[0] === cardId || entry.cardIds[1] === cardId
+		);
+		if (pair) {
+			this.playPair(pair);
+			return;
+		}
 		this.game.playHumanCard(cardId);
 	}
 
@@ -328,7 +335,8 @@ export class App {
 	handCardAria(card: Card): string {
 		const description = cardDescription(card);
 		const pts = cardPoints(card);
-		const label = `${this.handCardLabel(card)} (${pts} ${pts === 1 ? 'Punkt' : 'Punkte'})`;
+		const pairNote = this.isInPlayablePair(card.id) ? ' – Doppelzug: legt beide Karten ab' : '';
+		const label = `${this.handCardLabel(card)} (${pts} ${pts === 1 ? 'Punkt' : 'Punkte'})${pairNote}`;
 		return description ? `${label}. ${description}` : label;
 	}
 

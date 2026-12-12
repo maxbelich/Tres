@@ -213,13 +213,19 @@ describe('App – Start', () => {
 			})
 		);
 
-		const pairCards = fixture.nativeElement.querySelectorAll('.hand__card--pair');
+		const pairCards = fixture.nativeElement.querySelectorAll('.hand__card--pair') as NodeListOf<HTMLButtonElement>;
 		expect(pairCards).toHaveLength(2);
 		const pairButton = fixture.nativeElement.querySelector('.button--pair') as HTMLButtonElement | null;
 		expect(pairButton).not.toBeNull();
 		expect(pairButton?.textContent).toContain('2×');
 
-		pairButton?.click();
+		// Direkter Klick auf eine der 2×-Karten legt sofort beide Karten ab
+		pairCards[0].click();
 		expect(fake.playHumanPair).toHaveBeenCalledWith(['red-7-a', 'red-7-b']);
+		expect(fake.playHumanCard).not.toHaveBeenCalled();
+
+		// Auch der Doppelzug-Button legt beide Karten ab
+		pairButton?.click();
+		expect(fake.playHumanPair).toHaveBeenCalledTimes(2);
 	});
 });

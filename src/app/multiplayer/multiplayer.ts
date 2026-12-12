@@ -392,6 +392,13 @@ export class MultiplayerComponent {
 	}
 
 	play(card: Card): void {
+		const pair = this.playablePairs().find(
+			(entry) => entry.cardIds[0] === card.id || entry.cardIds[1] === card.id
+		);
+		if (pair) {
+			this.playPair(pair);
+			return;
+		}
 		if (card.color !== 'wild') {
 			this.sound.playCard();
 		}
@@ -510,7 +517,8 @@ export class MultiplayerComponent {
 	cardAria(card: Card): string {
 		const description = cardDescription(card);
 		const pts = cardPoints(card);
-		const label = `${cardLabel(card)} (${pts} ${pts === 1 ? 'Punkt' : 'Punkte'})`;
+		const pairNote = this.isInPlayablePair(card.id) ? ' – Doppelzug: legt beide Karten ab' : '';
+		const label = `${cardLabel(card)} (${pts} ${pts === 1 ? 'Punkt' : 'Punkte'})${pairNote}`;
 		return description ? `${label}. ${description}` : label;
 	}
 
