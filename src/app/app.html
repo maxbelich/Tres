@@ -191,14 +191,23 @@
 
 		<section class="opponents" aria-label="Gegner">
 			@for (opponent of opponents(); track opponent.id) {
-				<article class="opponent" [class.opponent--active]="game.currentPlayer === opponent.id">
+				<article
+					class="opponent"
+					[class.opponent--active]="game.currentPlayer === opponent.id"
+					[class.opponent--tres]="opponent.hand.length === 1"
+				>
 					<div class="opponent__stack" aria-hidden="true">
 						@for (back of [0, 1, 2]; track back) {
 							<span class="opponent__back"></span>
 						}
 					</div>
 					<div class="opponent__info">
-						<strong>{{ opponent.name }}</strong>
+						<div class="opponent__name-row">
+							<strong>{{ opponent.name }}</strong>
+							@if (opponent.hand.length === 1) {
+								<span class="tres-badge" aria-label="Aktives Tres – nur noch eine Karte">TRES!</span>
+							}
+						</div>
 						<span>
 							{{ cardCountLabel(opponent.hand.length) }} · {{ playerScore(opponent.id) }} Pkt.
 						</span>
@@ -282,10 +291,13 @@
 			}
 		</section>
 
-		<section class="hand" aria-label="Deine Hand">
+		<section class="hand" [class.hand--tres]="game.players[0].hand.length === 1 && !tresOpen()" aria-label="Deine Hand">
 			<div class="hand__header">
 				<h2 class="hand__title">
 					Deine Hand · {{ cardCountLabel(game.players[0].hand.length) }} · {{ handPointValue() }} Pkt.
+					@if (game.players[0].hand.length === 1 && !tresOpen()) {
+						<span class="tres-badge">TRES!</span>
+					}
 				</h2>
 				<button
 					type="button"

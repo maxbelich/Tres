@@ -153,4 +153,30 @@ describe('App – Start', () => {
 		expect(indicator?.getAttribute('aria-label')).toContain('gegen den Uhrzeigersinn');
 		expect(fixture.nativeElement.textContent).not.toContain('Gegen den Uhrzeigersinn');
 	});
+
+	it('hebt Gegner mit genau einer Karte dauerhaft mit aktivem Tres-Badge hervor', () => {
+		const { fixture } = setup(
+			baseState({
+				lastTresCaller: null,
+				players: [
+					{
+						id: 0,
+						name: 'Du',
+						isHuman: true,
+						hand: [card('blue-2', 'blue', 'number', 2), card('red-9', 'red', 'number', 9)]
+					},
+					{
+						id: 1,
+						name: 'Bot 1',
+						isHuman: false,
+						hand: [card('green-7', 'green', 'number', 7)]
+					}
+				]
+			})
+		);
+
+		const opponent = fixture.nativeElement.querySelector('.opponent--tres') as HTMLElement | null;
+		expect(opponent).not.toBeNull();
+		expect(opponent?.querySelector('.tres-badge')?.textContent?.trim()).toBe('TRES!');
+	});
 });

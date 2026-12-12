@@ -215,17 +215,25 @@
 
 			<section class="opponents" aria-label="Mitspielende">
 				@for (player of opponents(); track player.seat) {
-					<article class="opponent" [class.opponent--active]="player.isCurrent">
+					<article
+						class="opponent"
+						[class.opponent--active]="player.isCurrent"
+						[class.opponent--tres]="player.cardCount === 1"
+					>
 						<div class="opponent__info">
-							<strong>{{ player.name }}</strong>
+							<div class="opponent__name-row">
+								<strong>{{ player.name }}</strong>
+								@if (player.cardCount === 1) {
+									<span class="badge" aria-label="Aktives Tres – nur noch eine Karte">
+										{{ player.hasTresWindow ? 'Tres?' : 'TRES!' }}
+									</span>
+								}
+							</div>
 							<span class="opponent__meta">
 								{{ cardCountLabel(player.cardCount) }} · {{ player.score ?? 0 }} Pkt.
 								<span class="opponent__state"> · {{ playerLabel(player) }}</span>
 							</span>
 						</div>
-						@if (player.hasTresWindow) {
-							<span class="badge">Tres!</span>
-						}
 					</article>
 				}
 			</section>
@@ -309,10 +317,13 @@
 				<p class="error">{{ message }}</p>
 			}
 
-			<section class="hand" aria-label="Deine Hand">
+			<section class="hand" [class.hand--tres]="v.hand.length === 1 && !v.tresWindow" aria-label="Deine Hand">
 				<div class="hand__header">
 					<h2 class="hand__title">
 						Deine Hand · {{ cardCountLabel(v.hand.length) }} · {{ handPointValue() }} Pkt.
+						@if (v.hand.length === 1 && !v.tresWindow) {
+							<span class="badge">TRES!</span>
+						}
 					</h2>
 					<button
 						type="button"
