@@ -455,7 +455,7 @@ export class MultiplayerComponent {
 		this.stampTimer = setTimeout(() => {
 			this.tresStamp.set(null);
 			this.stampTimer = null;
-		}, 1950);
+		}, 1150);
 	}
 
 	async copyCode(): Promise<void> {

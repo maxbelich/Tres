@@ -550,19 +550,42 @@
 .badge {
 	display: inline-flex;
 	align-items: center;
-	padding: 0.12rem 0.5rem;
-	border: 1.5px solid #fff5f5;
-	border-radius: 0.32rem;
+	gap: 0.28rem;
+	padding: 0.1rem 0.48rem;
+	border: 1px solid rgb(255 245 245 / 0.55);
+	border-radius: 999px;
 	background: #dc2626;
-	box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+	box-shadow: 0 0 10px rgb(239 68 68 / 0.5);
 	color: #fff5f5;
-	font-size: 0.72rem;
-	font-weight: 900;
-	letter-spacing: 0.08em;
+	font-size: 0.68rem;
+	font-weight: 800;
+	letter-spacing: 0.06em;
 	line-height: 1.25;
 	flex: none;
-	transform: rotate(-7deg);
-	animation: tres-stamp 420ms var(--ease-out);
+	animation: tres-alarm-pop 280ms var(--ease-out);
+}
+
+.badge::before {
+	content: '';
+	width: 0.36rem;
+	height: 0.36rem;
+	border-radius: 50%;
+	background: #fff5f5;
+}
+
+@keyframes tres-alarm-pop {
+	0% {
+		opacity: 0;
+		transform: scale(0.75);
+	}
+	65% {
+		opacity: 1;
+		transform: scale(1.08);
+	}
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
 }
 
 @keyframes tres-danger-pulse {

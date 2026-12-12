@@ -35,9 +35,9 @@ export interface ScoreboardEntry {
 }
 
 const BOT_THINK_TIME_MS = 900;
-const BOT_AFTER_TRES_MS = 1450;
+const BOT_AFTER_TRES_MS = 1150;
 const TRES_WINDOW_MS = 2500;
-const STAMP_DURATION_MS = 1950;
+const STAMP_DURATION_MS = 1150;
 const SORT_HAND_KEY = 'tres.sortHand';
 
 function readSortPreference(storage: Storage | null): boolean {

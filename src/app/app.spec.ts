@@ -182,15 +182,15 @@ describe('App – Start', () => {
 		expect(opponent?.querySelector('.tres-badge')?.textContent?.trim()).toBe('TRES!');
 	});
 
-	it('zeigt den Stempel-Overlay, wenn ein Tres-Event ausgelöst wird', () => {
+	it('zeigt den Alarm-Overlay, wenn ein Tres-Event ausgelöst wird', () => {
 		const { fixture, fake } = setup(baseState());
 		fake.tresStamp.set({ id: 1, playerName: 'Bot 1', isSelf: false });
 		fixture.detectChanges();
 
-		const stamp = fixture.nativeElement.querySelector('.stamp') as HTMLElement | null;
-		expect(stamp).not.toBeNull();
-		expect(stamp?.textContent).toContain('TRES!');
-		expect(stamp?.textContent).toContain('Bot 1');
+		const alarm = fixture.nativeElement.querySelector('.alarm') as HTMLElement | null;
+		expect(alarm).not.toBeNull();
+		expect(alarm?.textContent).toContain('TRES!');
+		expect(alarm?.textContent).toContain('Bot 1');
 	});
 
 	it('markiert spielbare Zahlen-Zwillinge mit 2× und legt beide über den Doppelzug-Button ab', () => {

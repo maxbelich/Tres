@@ -87,16 +87,13 @@ export class SoundService {
 		this.tresStamp();
 	}
 
-	/** Deutlicher Stempel-Aufprall + spannungsgeladener Alarm-Doppelton für den aktiven Tres-Modus (1 Karte). */
+	/** Kurzer, prägnanter 2-Ton-Alarm für den aktiven Tres-Modus (1 Karte). */
 	tresStamp(): void {
-		// 1. Kräftiger Stempel-Aufprall (Noise-Slap + tiefer Bass-Thump)
-		this.noiseBurst(0.085, 0.28, 750);
-		this.tone(190, 0.14, 'triangle', 0.4, 44, 0);
-		this.tone(110, 0.12, 'sine', 0.34, 38, 0.008);
-		// 2. Unüberhörbarer, spannungsgeladener Doppel-Signalton
-		this.tone(659.25, 0.12, 'triangle', 0.24, 659.25, 0.06);
-		this.tone(987.77, 0.28, 'triangle', 0.28, 987.77, 0.16);
-		this.tone(1318.5, 0.24, 'sine', 0.12, 1318.5, 0.17);
+		// Zwei knackige Alarm-Impulse (wie ein Spielshow-/Warn-Alarm)
+		this.tone(880, 0.11, 'triangle', 0.28, 920, 0);
+		this.tone(440, 0.11, 'sawtooth', 0.12, 460, 0);
+		this.tone(1174.66, 0.18, 'triangle', 0.3, 1210, 0.13);
+		this.tone(587.33, 0.18, 'sawtooth', 0.12, 605, 0.13);
 	}
 
 	win(): void {

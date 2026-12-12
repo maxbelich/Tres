@@ -2,7 +2,7 @@
 	display: contents;
 }
 
-.stamp-stage {
+.alarm-stage {
 	position: fixed;
 	inset: 0;
 	z-index: 80;
@@ -12,150 +12,178 @@
 	padding: 1rem;
 }
 
-/* Kurzer roter Rand-Blitz sorgt für sofortige Aufmerksamkeit, ohne das Spielfeld zu blockieren. */
-.stamp-flash {
+/* Kurzer roter Alarm-Randblitz */
+.alarm-flash {
 	position: fixed;
 	inset: 0;
-	background: radial-gradient(circle at 50% 50%, transparent 38%, rgb(220 38 38 / 0.42) 100%);
+	background: radial-gradient(circle at 50% 50%, transparent 40%, rgb(220 38 38 / 0.45) 100%);
 	opacity: 0;
-	animation: stamp-vignette 750ms var(--ease-out) forwards;
+	animation: alarm-vignette 620ms var(--ease-out) forwards;
 }
 
-.stamp-stage--self .stamp-flash {
-	background: radial-gradient(circle at 50% 50%, transparent 42%, rgb(240 201 135 / 0.32) 100%);
+.alarm-stage--self .alarm-flash {
+	background: radial-gradient(circle at 50% 50%, transparent 44%, rgb(240 201 135 / 0.32) 100%);
 }
 
-.stamp {
+.alarm {
 	position: relative;
 	display: flex;
-	flex-direction: column;
 	align-items: center;
-	gap: 0.25rem;
-	padding: 1rem 2.1rem 1.05rem;
-	border: 5px solid #ef4444;
+	gap: 0.9rem;
+	padding: 0.78rem 1.4rem;
+	border: 2.5px solid #ff5252;
 	border-radius: 1rem;
-	background: linear-gradient(165deg, #2a0a0c 0%, #180608 100%);
+	background: linear-gradient(180deg, #2d0b0e 0%, #190608 100%);
 	box-shadow:
-		inset 0 0 0 2.5px rgb(255 200 180 / 0.3),
-		0 22px 58px rgb(0 0 0 / 0.7),
-		0 0 48px rgb(239 68 68 / 0.45);
-	color: #ff6b6b;
-	transform: rotate(-8deg);
+		0 0 0 4px rgb(239 68 68 / 0.22),
+		0 18px 46px rgb(0 0 0 / 0.65),
+		0 0 38px rgb(239 68 68 / 0.45);
+	color: #fff5f5;
 	opacity: 0;
-	animation: stamp-slam 1850ms var(--ease-out) forwards;
+	animation: alarm-banner 1050ms var(--ease-out) forwards;
 }
 
-.stamp--self {
+.alarm--self {
 	border-color: var(--gold);
-	background: linear-gradient(165deg, #26200d 0%, #151208 100%);
+	background: linear-gradient(180deg, #27200d 0%, #161208 100%);
 	box-shadow:
-		inset 0 0 0 2.5px rgb(240 201 135 / 0.35),
-		0 22px 58px rgb(0 0 0 / 0.7),
-		0 0 48px rgb(240 201 135 / 0.4);
+		0 0 0 4px rgb(240 201 135 / 0.22),
+		0 18px 46px rgb(0 0 0 / 0.65),
+		0 0 38px rgb(240 201 135 / 0.35);
+}
+
+.alarm__beacon {
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 2.75rem;
+	border-radius: 50%;
+	background: #dc2626;
+	color: #fff5f5;
+	box-shadow: 0 0 0 0 rgb(239 68 68 / 0.8);
+	flex: none;
+	animation: alarm-beacon-pulse 360ms ease-out 2;
+}
+
+.alarm--self .alarm__beacon {
+	background: var(--gold);
+	color: #1f2933;
+	box-shadow: 0 0 0 0 rgb(240 201 135 / 0.8);
+}
+
+.alarm__icon {
+	width: 1.5rem;
+	height: 1.5rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.1;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.alarm__body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.1rem;
+	text-align: left;
+}
+
+.alarm__word {
+	color: #ff6b6b;
+	font-size: clamp(1.65rem, 6.5vw, 2.3rem);
+	font-weight: 900;
+	letter-spacing: 0.1em;
+	line-height: 1;
+	text-transform: uppercase;
+}
+
+.alarm--self .alarm__word {
 	color: var(--gold);
 }
 
-.stamp__kicker {
-	font-size: 0.68rem;
-	font-weight: 800;
-	letter-spacing: 0.16em;
-	color: #fecaca;
-	text-transform: uppercase;
-}
-
-.stamp--self .stamp__kicker {
-	color: #f8efdc;
-}
-
-.stamp__word {
-	font-size: clamp(2.5rem, 11vw, 3.8rem);
-	font-weight: 900;
-	letter-spacing: 0.15em;
-	line-height: 0.98;
-	text-transform: uppercase;
-	text-shadow: 0 2px 16px rgb(239 68 68 / 0.45);
-}
-
-.stamp--self .stamp__word {
-	text-shadow: 0 2px 16px rgb(240 201 135 / 0.4);
-}
-
-.stamp__sub {
-	margin-top: 0.15rem;
-	padding: 0.2rem 0.75rem;
-	border-radius: 999px;
-	background: rgb(239 68 68 / 0.22);
-	color: #fff5f5;
-	font-size: clamp(0.84rem, 3vw, 1rem);
+.alarm__sub {
+	color: #ffe4e6;
+	font-size: clamp(0.84rem, 2.8vw, 0.96rem);
 	font-weight: 700;
 }
 
-.stamp--self .stamp__sub {
-	background: rgb(240 201 135 / 0.2);
-	color: #fffaf0;
+.alarm--self .alarm__sub {
+	color: #f8efdc;
 }
 
-@keyframes stamp-vignette {
+@keyframes alarm-vignette {
 	0% {
 		opacity: 0;
 	}
-	22% {
+	25% {
 		opacity: 1;
+	}
+	55% {
+		opacity: 0.35;
+	}
+	75% {
+		opacity: 0.85;
 	}
 	100% {
 		opacity: 0;
 	}
 }
 
-@keyframes stamp-slam {
+@keyframes alarm-banner {
 	0% {
 		opacity: 0;
-		transform: scale(2.8) rotate(-20deg);
+		transform: translateY(-10px) scale(0.92);
 	}
-	12% {
+	14% {
 		opacity: 1;
-		transform: scale(0.9) rotate(-5.5deg);
+		transform: translateY(0) scale(1.03);
 	}
-	20% {
+	26% {
 		opacity: 1;
-		transform: scale(1.05) rotate(-8.8deg);
+		transform: translateY(0) scale(1);
 	}
-	28% {
+	78% {
 		opacity: 1;
-		transform: scale(1) rotate(-8deg);
-	}
-	82% {
-		opacity: 1;
-		transform: scale(1) rotate(-8deg);
+		transform: translateY(0) scale(1);
 	}
 	100% {
 		opacity: 0;
-		transform: scale(0.95) translateY(-10px) rotate(-8deg);
+		transform: translateY(-6px) scale(0.97);
+	}
+}
+
+@keyframes alarm-beacon-pulse {
+	0% {
+		box-shadow: 0 0 0 0 rgb(239 68 68 / 0.85);
+	}
+	100% {
+		box-shadow: 0 0 0 14px rgb(239 68 68 / 0);
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.stamp-flash {
+	.alarm-flash {
 		display: none;
 	}
 
-	.stamp {
-		animation: stamp-fade 1500ms ease forwards;
+	.alarm {
+		animation: alarm-fade 950ms ease forwards;
 	}
 
-	@keyframes stamp-fade {
+	.alarm__beacon {
+		animation: none;
+	}
+
+	@keyframes alarm-fade {
 		0% {
 			opacity: 0;
-			transform: rotate(-4deg);
 		}
-		15%,
-		82% {
+		18%,
+		80% {
 			opacity: 1;
-			transform: rotate(-4deg);
 		}
 		100% {
 			opacity: 0;
-			transform: rotate(-4deg);
 		}
 	}
 }

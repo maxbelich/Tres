@@ -1,11 +1,21 @@
-@if (event(); as stamp) {
-	@for (item of [stamp]; track item.id) {
-		<div class="stamp-stage" [class.stamp-stage--self]="item.isSelf" aria-hidden="true">
-			<div class="stamp-flash"></div>
-			<div class="stamp" [class.stamp--self]="item.isSelf">
-				<span class="stamp__kicker">ACHTUNG · LETZTE KARTE</span>
-				<span class="stamp__word">TRES!</span>
-				<span class="stamp__sub">{{ item.playerName }} hat nur noch 1 Karte</span>
+@if (event(); as alarm) {
+	@for (item of [alarm]; track item.id) {
+		<div class="alarm-stage" [class.alarm-stage--self]="item.isSelf" aria-hidden="true">
+			<div class="alarm-flash"></div>
+			<div class="alarm" [class.alarm--self]="item.isSelf">
+				<span class="alarm__beacon" aria-hidden="true">
+					<svg class="alarm__icon" viewBox="0 0 24 24" focusable="false">
+						<path d="M12 2v3" />
+						<path d="M4.93 4.93l2.12 2.12" />
+						<path d="M19.07 4.93l-2.12 2.12" />
+						<path d="M6 17v-4a6 6 0 0 1 12 0v4" />
+						<path d="M4 17h16v3H4z" />
+					</svg>
+				</span>
+				<div class="alarm__body">
+					<span class="alarm__word">TRES!</span>
+					<span class="alarm__sub">{{ item.playerName }} · nur noch 1 Karte</span>
+				</div>
 			</div>
 		</div>
 	}

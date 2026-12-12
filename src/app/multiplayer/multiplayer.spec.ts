@@ -315,7 +315,7 @@ describe('MultiplayerComponent', () => {
 		});
 		const { fixture, fake } = setup(initial);
 
-		expect(fixture.nativeElement.querySelector('.stamp')).toBeNull();
+		expect(fixture.nativeElement.querySelector('.alarm')).toBeNull();
 
 		fake.view.set({
 			...initial,
@@ -326,9 +326,9 @@ describe('MultiplayerComponent', () => {
 		});
 		fixture.detectChanges();
 
-		const stamp = fixture.nativeElement.querySelector('.stamp') as HTMLElement | null;
-		expect(stamp).not.toBeNull();
-		expect(stamp?.textContent).toContain('Bot 1');
+		const alarm = fixture.nativeElement.querySelector('.alarm') as HTMLElement | null;
+		expect(alarm).not.toBeNull();
+		expect(alarm?.textContent).toContain('Bot 1');
 		expect(fixture.nativeElement.querySelector('.opponent--tres')).not.toBeNull();
 		fixture.destroy();
 	});
