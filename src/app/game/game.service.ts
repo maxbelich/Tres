@@ -34,7 +34,9 @@ export interface ScoreboardEntry {
 }
 
 const BOT_THINK_TIME_MS = 900;
+const BOT_AFTER_TRES_MS = 1450;
 const TRES_WINDOW_MS = 2500;
+const STAMP_DURATION_MS = 1950;
 const SORT_HAND_KEY = 'tres.sortHand';
 
 function readSortPreference(storage: Storage | null): boolean {
@@ -70,11 +72,13 @@ export class GameService {
 	private tresTimer: ReturnType<typeof setTimeout> | null = null;
 	private stampTimer: ReturnType<typeof setTimeout> | null = null;
 	private stampSeq = 0;
+	private justTriggeredTres = false;
 
 	readonly state = this.gameState.asReadonly();
 
 	/** Startet eine neue Serie (setzt den Match-Punktestand zurück). */
 	startGame(): void {
+		this.sound.unlock();
 		this.activeBotCount = this.botCount();
 		this.activeDifficulty = this.difficulty();
 		this.roundNumber.set(0);
@@ -84,6 +88,7 @@ export class GameService {
 
 	/** Startet die nächste Runde innerhalb der laufenden Serie (behält die Punkte). */
 	newRound(): void {
+		this.sound.unlock();
 		const expectedPlayers = this.activeBotCount + 1;
 		if (this.scores().length !== expectedPlayers) {
 			this.scores.set(Array.from({ length: expectedPlayers }, () => 0));
@@ -225,6 +230,7 @@ export class GameService {
 	/** Zentrale Zustandsänderung; erfasst genau einmal das Rundenergebnis und die Punkte. */
 	private applyState(next: GameState): void {
 		const previous = this.gameState();
+		this.justTriggeredTres = false;
 		this.gameState.set(next);
 
 		if (next.tresWindowPlayer === 0 && previous?.tresWindowPlayer !== 0) {
@@ -239,6 +245,7 @@ export class GameService {
 				const prevPlayer = previous.players[player.id];
 				const wasActiveTres = prevPlayer?.hand.length === 1 && previous.tresWindowPlayer !== player.id;
 				if (isNowActiveTres && !wasActiveTres) {
+					this.justTriggeredTres = true;
 					this.triggerTresStamp(player.name, player.isHuman);
 					break;
 				}
@@ -305,7 +312,7 @@ export class GameService {
 		this.stampTimer = setTimeout(() => {
 			this.tresStamp.set(null);
 			this.stampTimer = null;
-		}, 1550);
+		}, STAMP_DURATION_MS);
 	}
 
 	/**
@@ -356,7 +363,12 @@ export class GameService {
 		if (state.players[state.currentPlayer].isHuman) {
 			return;
 		}
-		const delay = state.tresWindowPlayer !== null ? TRES_WINDOW_MS : BOT_THINK_TIME_MS;
+		const delay =
+			state.tresWindowPlayer !== null
+				? TRES_WINDOW_MS
+				: this.justTriggeredTres
+					? BOT_AFTER_TRES_MS
+					: BOT_THINK_TIME_MS;
 		this.botTimer = setTimeout(() => this.runBotTurn(), delay);
 	}
 
@@ -383,17 +395,19 @@ export class GameService {
 
 		if (state.drawnCardId !== null) {
 			const drawn = player.hand.find((card) => card.id === state.drawnCardId);
-			if (drawn) {
+			const next = drawn ? this.playBotCard(state, playerIndex, drawn) : endTurn(state, playerIndex);
+			this.applyState(next);
+			if (drawn && !this.justTriggeredTres && next.winner === null) {
 				this.sound.playCard();
 			}
-			this.applyState(
-				drawn ? this.playBotCard(state, playerIndex, drawn) : endTurn(state, playerIndex)
-			);
 		} else {
 			const card = chooseBotCard(state, playerIndex, this.activeDifficulty);
 			if (card) {
-				this.sound.playCard();
-				this.applyState(this.playBotCard(state, playerIndex, card));
+				const next = this.playBotCard(state, playerIndex, card);
+				this.applyState(next);
+				if (!this.justTriggeredTres && next.winner === null) {
+					this.sound.playCard();
+				}
 			} else if (state.pendingDraw > 0) {
 				this.sound.penalty();
 				this.applyState(takePenalty(state, playerIndex));

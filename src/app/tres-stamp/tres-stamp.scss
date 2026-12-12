@@ -5,86 +5,142 @@
 .stamp-stage {
 	position: fixed;
 	inset: 0;
-	z-index: 60;
+	z-index: 80;
 	display: grid;
 	place-items: center;
 	pointer-events: none;
 	padding: 1rem;
 }
 
+/* Kurzer roter Rand-Blitz sorgt für sofortige Aufmerksamkeit, ohne das Spielfeld zu blockieren. */
+.stamp-flash {
+	position: fixed;
+	inset: 0;
+	background: radial-gradient(circle at 50% 50%, transparent 38%, rgb(220 38 38 / 0.42) 100%);
+	opacity: 0;
+	animation: stamp-vignette 750ms var(--ease-out) forwards;
+}
+
+.stamp-stage--self .stamp-flash {
+	background: radial-gradient(circle at 50% 50%, transparent 42%, rgb(240 201 135 / 0.32) 100%);
+}
+
 .stamp {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 0.15rem;
-	padding: 0.8rem 1.85rem;
-	border: 4px solid #f59e0b;
-	border-radius: 0.85rem;
-	background: rgb(14 31 23 / 0.92);
+	gap: 0.25rem;
+	padding: 1rem 2.1rem 1.05rem;
+	border: 5px solid #ef4444;
+	border-radius: 1rem;
+	background: linear-gradient(165deg, #2a0a0c 0%, #180608 100%);
 	box-shadow:
-		inset 0 0 0 2px rgb(245 158 11 / 0.35),
-		0 18px 46px rgb(0 0 0 / 0.55),
-		0 0 36px rgb(245 158 11 / 0.25);
-	color: #f59e0b;
+		inset 0 0 0 2.5px rgb(255 200 180 / 0.3),
+		0 22px 58px rgb(0 0 0 / 0.7),
+		0 0 48px rgb(239 68 68 / 0.45);
+	color: #ff6b6b;
 	transform: rotate(-8deg);
 	opacity: 0;
-	animation: stamp-slam 1450ms var(--ease-out) forwards;
+	animation: stamp-slam 1850ms var(--ease-out) forwards;
 }
 
 .stamp--self {
 	border-color: var(--gold);
-	color: var(--gold);
+	background: linear-gradient(165deg, #26200d 0%, #151208 100%);
 	box-shadow:
-		inset 0 0 0 2px rgb(240 201 135 / 0.4),
-		0 18px 46px rgb(0 0 0 / 0.55),
-		0 0 36px rgb(240 201 135 / 0.25);
+		inset 0 0 0 2.5px rgb(240 201 135 / 0.35),
+		0 22px 58px rgb(0 0 0 / 0.7),
+		0 0 48px rgb(240 201 135 / 0.4);
+	color: var(--gold);
 }
 
-.stamp__word {
-	font-size: clamp(2.1rem, 9vw, 3.2rem);
-	font-weight: 900;
-	letter-spacing: 0.14em;
-	line-height: 1;
+.stamp__kicker {
+	font-size: 0.68rem;
+	font-weight: 800;
+	letter-spacing: 0.16em;
+	color: #fecaca;
 	text-transform: uppercase;
 }
 
-.stamp__sub {
+.stamp--self .stamp__kicker {
 	color: #f8efdc;
-	font-size: clamp(0.82rem, 2.8vw, 0.98rem);
+}
+
+.stamp__word {
+	font-size: clamp(2.5rem, 11vw, 3.8rem);
+	font-weight: 900;
+	letter-spacing: 0.15em;
+	line-height: 0.98;
+	text-transform: uppercase;
+	text-shadow: 0 2px 16px rgb(239 68 68 / 0.45);
+}
+
+.stamp--self .stamp__word {
+	text-shadow: 0 2px 16px rgb(240 201 135 / 0.4);
+}
+
+.stamp__sub {
+	margin-top: 0.15rem;
+	padding: 0.2rem 0.75rem;
+	border-radius: 999px;
+	background: rgb(239 68 68 / 0.22);
+	color: #fff5f5;
+	font-size: clamp(0.84rem, 3vw, 1rem);
 	font-weight: 700;
-	letter-spacing: 0.04em;
+}
+
+.stamp--self .stamp__sub {
+	background: rgb(240 201 135 / 0.2);
+	color: #fffaf0;
+}
+
+@keyframes stamp-vignette {
+	0% {
+		opacity: 0;
+	}
+	22% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
 }
 
 @keyframes stamp-slam {
 	0% {
 		opacity: 0;
-		transform: scale(2.45) rotate(-18deg);
+		transform: scale(2.8) rotate(-20deg);
 	}
-	14% {
+	12% {
 		opacity: 1;
-		transform: scale(0.92) rotate(-6deg);
+		transform: scale(0.9) rotate(-5.5deg);
 	}
-	22% {
+	20% {
 		opacity: 1;
-		transform: scale(1.03) rotate(-8.5deg);
+		transform: scale(1.05) rotate(-8.8deg);
 	}
-	30% {
+	28% {
 		opacity: 1;
 		transform: scale(1) rotate(-8deg);
 	}
-	78% {
+	82% {
 		opacity: 1;
 		transform: scale(1) rotate(-8deg);
 	}
 	100% {
 		opacity: 0;
-		transform: scale(0.96) translateY(-8px) rotate(-8deg);
+		transform: scale(0.95) translateY(-10px) rotate(-8deg);
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.stamp-flash {
+		display: none;
+	}
+
 	.stamp {
-		animation: stamp-fade 1200ms ease forwards;
+		animation: stamp-fade 1500ms ease forwards;
 	}
 
 	@keyframes stamp-fade {
@@ -92,8 +148,8 @@
 			opacity: 0;
 			transform: rotate(-4deg);
 		}
-		18%,
-		78% {
+		15%,
+		82% {
 			opacity: 1;
 			transform: rotate(-4deg);
 		}

@@ -6,7 +6,8 @@ import {
 	effect,
 	inject,
 	output,
-	signal
+	signal,
+	untracked
 } from '@angular/core';
 import { CardComponent } from '../card/card';
 import { RulesDialogComponent } from '../rules-dialog/rules-dialog';
@@ -244,11 +245,13 @@ export class MultiplayerComponent {
 			}
 			if (view.status === 'finished' && view.roundNumber !== this.lastFinishedRound) {
 				this.lastFinishedRound = view.roundNumber;
-				if (view.winner === view.self.seat) {
-					this.sound.win();
-				} else {
-					this.sound.lose();
-				}
+				untracked(() => {
+					if (view.winner === view.self.seat) {
+						this.sound.win();
+					} else {
+						this.sound.lose();
+					}
+				});
 			}
 
 			if (view.status !== 'playing') {
@@ -274,7 +277,7 @@ export class MultiplayerComponent {
 					if (!this.prevActiveTresSeats.has(seat)) {
 						const player = view.players.find((entry) => entry.seat === seat);
 						if (player) {
-							this.triggerTresStamp(player.name, seat === view.self.seat);
+							untracked(() => this.triggerTresStamp(player.name, seat === view.self.seat));
 							break;
 						}
 					}
@@ -321,6 +324,7 @@ export class MultiplayerComponent {
 
 	async createRoom(event?: Event): Promise<void> {
 		event?.preventDefault();
+		this.sound.unlock();
 		const name = this.name().trim();
 		if (!name || this.busy()) {
 			return;
@@ -331,6 +335,7 @@ export class MultiplayerComponent {
 
 	async joinRoom(event?: Event): Promise<void> {
 		event?.preventDefault();
+		this.sound.unlock();
 		const name = this.name().trim();
 		const code = this.joinCode().replace(/\s+/g, '').toUpperCase();
 		if (!name || code.length !== 5 || this.busy()) {
@@ -341,10 +346,12 @@ export class MultiplayerComponent {
 	}
 
 	async startRoom(): Promise<void> {
+		this.sound.unlock();
 		await this.mp.startRoom();
 	}
 
 	async rematchRoom(): Promise<void> {
+		this.sound.unlock();
 		await this.mp.rematchRoom?.();
 	}
 
@@ -420,7 +427,7 @@ export class MultiplayerComponent {
 		this.stampTimer = setTimeout(() => {
 			this.tresStamp.set(null);
 			this.stampTimer = null;
-		}, 1550);
+		}, 1950);
 	}
 
 	async copyCode(): Promise<void> {

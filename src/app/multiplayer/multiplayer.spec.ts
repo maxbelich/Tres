@@ -285,4 +285,51 @@ describe('MultiplayerComponent', () => {
 		expect(sent).toEqual([{ type: 'cancel-wild' }]);
 		fixture.destroy();
 	});
+
+	it('löst den Tres-Stempel aus, wenn ein Gegner auf 1 Karte fällt', () => {
+		const initial = baseView({
+			status: 'playing',
+			players: [
+				{
+					seat: 0,
+					name: 'Max',
+					cardCount: 3,
+					score: 0,
+					isBot: false,
+					connected: true,
+					isCurrent: false,
+					hasTresWindow: false
+				},
+				{
+					seat: 1,
+					name: 'Bot 1',
+					cardCount: 2,
+					score: 0,
+					isBot: true,
+					connected: true,
+					isCurrent: true,
+					hasTresWindow: false
+				}
+			],
+			hand: [card('red-9', 'red', 9), card('blue-2', 'blue', 2), card('blue-3', 'blue', 3)]
+		});
+		const { fixture, fake } = setup(initial);
+
+		expect(fixture.nativeElement.querySelector('.stamp')).toBeNull();
+
+		fake.view.set({
+			...initial,
+			players: [
+				{ ...initial.players[0], isCurrent: true },
+				{ ...initial.players[1], cardCount: 1, isCurrent: false }
+			]
+		});
+		fixture.detectChanges();
+
+		const stamp = fixture.nativeElement.querySelector('.stamp') as HTMLElement | null;
+		expect(stamp).not.toBeNull();
+		expect(stamp?.textContent).toContain('Bot 1');
+		expect(fixture.nativeElement.querySelector('.opponent--tres')).not.toBeNull();
+		fixture.destroy();
+	});
 });
