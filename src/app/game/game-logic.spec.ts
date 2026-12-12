@@ -406,4 +406,22 @@ describe('Tres-Ruf', () => {
 		expect(next.tresWindow).toBe(false);
 		expect(next.lastTresCaller).toBe(1);
 	});
+
+	it('bestraft einen vergessenen Ruf auch, wenn Skip den eigenen Folgezug auslöst', () => {
+		const state = makeState({
+			hands: [[redSkip, blue2], [green7]],
+			discard: [red5],
+			deck: [yellow3, green7]
+		});
+
+		const next = playCard(state, 0, 'red-skip');
+
+		expect(next.currentPlayer).toBe(0);
+		expect(next.tresWindow).toBe(true);
+
+		const closed = closeTresWindow(next);
+
+		expect(closed.players[0].hand).toHaveLength(3);
+		expect(closed.tresWindow).toBe(false);
+	});
 });

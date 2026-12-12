@@ -25,6 +25,24 @@ export const COLOR_SYMBOLS: Record<CardColor, string> = {
 	blue: '◆'
 };
 
+/** Kurze Erklärung einer Sonderkarte; für Zahlen leer. */
+export function cardDescription(card: Card): string {
+	switch (card.type) {
+		case 'number':
+			return '';
+		case 'skip':
+			return 'Aussetzen: Die nächste Person setzt aus.';
+		case 'reverse':
+			return 'Drehen: Die Spielrichtung wechselt. Bei zwei Spielern setzt die nächste Person aus.';
+		case 'draw-two':
+			return 'Nachziehen: Die nächste Person nimmt 2 Karten und setzt aus.';
+		case 'wild':
+			return 'Farbe wählen: Du bestimmst die neue aktuelle Farbe.';
+		case 'wild-draw-four':
+			return 'Farbe + 4: Du wählst die Farbe, die nächste Person nimmt 4 Karten und setzt aus.';
+	}
+}
+
 /** Erzeugt das vollständige tres-Deck (108 Karten). */
 export function createDeck(): Card[] {
 	const cards: Card[] = [];

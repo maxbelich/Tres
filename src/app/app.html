@@ -154,10 +154,13 @@
 						class="hand__card"
 						[class.hand__card--playable]="isPlayable(card.id)"
 						[disabled]="!isPlayable(card.id)"
-						[attr.aria-label]="handCardLabel(card)"
+						[attr.aria-label]="handCardAria(card)"
 						(click)="play(card.id)"
 					>
 						<app-card [card]="card" />
+						@if (handCardTooltip(card); as tip) {
+							<span class="hand__tooltip" aria-hidden="true">{{ tip }}</span>
+						}
 					</button>
 				}
 			</div>

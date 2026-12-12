@@ -22,11 +22,13 @@ export class GameService {
 	private readonly gameState = signal<GameState | null>(null);
 	private readonly bots = signal(2);
 	private botTimer: ReturnType<typeof setTimeout> | null = null;
+	private tresTimer: ReturnType<typeof setTimeout> | null = null;
 
 	readonly state = this.gameState.asReadonly();
 
 	startGame(botCount = 2): void {
 		this.clearBotTimer();
+		this.clearTresTimer();
 		this.bots.set(botCount);
 		const names = ['Du', ...Array.from({ length: botCount }, (_, index) => `Bot ${index + 1}`)];
 		this.gameState.set(createGame(names));
@@ -39,25 +41,28 @@ export class GameService {
 
 	backToStart(): void {
 		this.clearBotTimer();
+		this.clearTresTimer();
 		this.gameState.set(null);
 	}
 
 	playHumanCard(cardId: string): void {
-		const state = this.gameState();
+		const state = this.prepareHumanAction();
 		if (!state) {
 			return;
 		}
 		this.gameState.set(playCard(state, 0, cardId));
 		this.scheduleBotTurn();
+		this.scheduleTresClose();
 	}
 
 	chooseHumanColor(color: CardColor): void {
-		const state = this.gameState();
+		const state = this.prepareHumanAction();
 		if (!state) {
 			return;
 		}
 		this.gameState.set(chooseWildColor(state, 0, color));
 		this.scheduleBotTurn();
+		this.scheduleTresClose();
 	}
 
 	cancelHumanColorChoice(): void {
@@ -73,12 +78,13 @@ export class GameService {
 		if (!state) {
 			return;
 		}
+		this.clearTresTimer();
 		this.gameState.set(callTres(state));
 		this.scheduleBotTurn();
 	}
 
 	drawHumanCard(): void {
-		const state = this.gameState();
+		const state = this.prepareHumanAction();
 		if (!state) {
 			return;
 		}
@@ -87,7 +93,7 @@ export class GameService {
 	}
 
 	endHumanTurn(): void {
-		const state = this.gameState();
+		const state = this.prepareHumanAction();
 		if (!state) {
 			return;
 		}
@@ -96,7 +102,7 @@ export class GameService {
 	}
 
 	takeHumanPenalty(): void {
-		const state = this.gameState();
+		const state = this.prepareHumanAction();
 		if (!state) {
 			return;
 		}
@@ -109,6 +115,52 @@ export class GameService {
 			clearTimeout(this.botTimer);
 			this.botTimer = null;
 		}
+	}
+
+	private clearTresTimer(): void {
+		if (this.tresTimer !== null) {
+			clearTimeout(this.tresTimer);
+			this.tresTimer = null;
+		}
+	}
+
+	/**
+	 * Ein offenes Tres-Fenster schließt, sobald die menschliche Person handelt.
+	 * Das verhindert, dass eine Skip- oder Reverse-Karte den eigenen Folgezug
+	 * verschafft und die vergessene Strafe umgeht.
+	 */
+	private prepareHumanAction(): GameState | null {
+		const state = this.gameState();
+		if (!state) {
+			return null;
+		}
+		if (state.tresWindow && state.currentPlayer === 0) {
+			this.clearTresTimer();
+			const closed = closeTresWindow(state);
+			this.gameState.set(closed);
+			return closed;
+		}
+		return state;
+	}
+
+	/**
+	 * Beginnt nach Skip/Reverse mit einem Bot der eigene Zug sofort wieder,
+	 * bleibt das Tres-Fenster für die übliche Frist offen. Danach kostet ein
+	 * vergessener Ruf zwei Karten.
+	 */
+	private scheduleTresClose(): void {
+		this.clearTresTimer();
+		const state = this.gameState();
+		if (!state || state.winner !== null || !state.tresWindow || state.currentPlayer !== 0) {
+			return;
+		}
+		this.tresTimer = setTimeout(() => {
+			this.tresTimer = null;
+			const current = this.gameState();
+			if (current) {
+				this.gameState.set(closeTresWindow(current));
+			}
+		}, TRES_WINDOW_MS);
 	}
 
 	private scheduleBotTurn(): void {

@@ -17,8 +17,10 @@ vermischt.
    und nutzt ausschließlich die eigene Hand sowie den öffentlichen Spielzustand.
 2. Der Spielzustand kennt nur das offene Tres-Fenster (`tresWindow`) und die Ruf-Strafe
    (`closeTresWindow`). Wann das Fenster schließt, taktet der `GameService`: Der Bot-Zug startet nach
-   1,5 s, das Fenster wird unmittelbar davor geschlossen. Ein vergessener Ruf wird dadurch in der reinen
-   Logik als zwei Strafkarten abgewickelt, nicht im UI-Code.
+   1,5 s, das Fenster wird unmittelbar davor geschlossen. Führt eine Skip- oder Reverse-Karte zum
+   eigenen Folgezug, startet dort ein eigener Schließ-Timer; jede menschliche Aktion schließt ein noch
+   offenes Fenster vorher. Ein vergessener Ruf wird dadurch in der reinen Logik als zwei Strafkarten
+   abgewickelt, nicht im UI-Code.
 3. Bots rufen automatisch; das Setzen von `lastTresCaller` ist Teil von `playCard` und damit testbar.
 
 ## Konsequenzen

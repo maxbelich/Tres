@@ -1,7 +1,7 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { CardComponent } from './card/card';
 import { RulesDialogComponent } from './rules-dialog/rules-dialog';
-import { Card, COLOR_NAMES, COLOR_SYMBOLS, COLORS } from './game/cards';
+import { Card, COLOR_NAMES, COLOR_SYMBOLS, COLORS, cardDescription } from './game/cards';
 import { GameService } from './game/game.service';
 import {
 	canDraw as canDrawFromState,
@@ -173,5 +173,15 @@ export class App {
 			case 'wild-draw-four':
 				return 'Wild Farbe plus vier';
 		}
+	}
+
+	handCardAria(card: Card): string {
+		const description = cardDescription(card);
+		const label = this.handCardLabel(card);
+		return description ? `${label}. ${description}` : label;
+	}
+
+	handCardTooltip(card: Card): string {
+		return cardDescription(card);
 	}
 }
