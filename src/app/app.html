@@ -240,14 +240,16 @@
 			</div>
 
 			<div class="status">
-				<p class="status__color" [attr.data-active-color]="game.activeColor">
-					<span aria-hidden="true">{{ colorSymbols[game.activeColor] }}</span>
-					{{ colorNames[game.activeColor] }}
-				</p>
-				<p class="status__direction">{{ directionHint() }}</p>
-				@if (pendingDraw() > 0) {
-					<p class="status__penalty">Strafe: +{{ pendingDraw() }} Karten</p>
-				}
+				<app-direction-indicator [direction]="game.direction" [activeColor]="game.activeColor" />
+				<div class="status__meta">
+					<p class="status__color" [attr.data-active-color]="game.activeColor">
+						<span aria-hidden="true">{{ colorSymbols[game.activeColor] }}</span>
+						{{ colorNames[game.activeColor] }}
+					</p>
+					@if (pendingDraw() > 0) {
+						<p class="status__penalty">Strafe: +{{ pendingDraw() }} Karten</p>
+					}
+				</div>
 			</div>
 		</section>
 

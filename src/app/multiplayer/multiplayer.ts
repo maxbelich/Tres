@@ -11,6 +11,7 @@ import {
 import { CardComponent } from '../card/card';
 import { RulesDialogComponent } from '../rules-dialog/rules-dialog';
 import { ColorDialogComponent } from '../color-dialog/color-dialog';
+import { DirectionIndicatorComponent } from '../direction-indicator/direction-indicator';
 import { RoundScoreComponent, ScoreRow } from '../round-score/round-score';
 import { GameService } from '../game/game.service';
 import { SoundService } from '../game/sound.service';
@@ -56,7 +57,13 @@ function saveName(name: string): void {
 
 @Component({
 	selector: 'app-multiplayer',
-	imports: [CardComponent, RulesDialogComponent, ColorDialogComponent, RoundScoreComponent],
+	imports: [
+		CardComponent,
+		RulesDialogComponent,
+		ColorDialogComponent,
+		DirectionIndicatorComponent,
+		RoundScoreComponent
+	],
 	templateUrl: './multiplayer.html',
 	styleUrl: './multiplayer.scss'
 })

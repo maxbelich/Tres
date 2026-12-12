@@ -144,4 +144,13 @@ describe('App – Start', () => {
 		deckButton.click();
 		expect(fake.drawHumanCard).toHaveBeenCalledTimes(1);
 	});
+
+	it('zeigt die Spielrichtung als animierten runden Pfeil statt als Text', () => {
+		const { fixture } = setup(baseState({ direction: -1 }));
+
+		const indicator = fixture.nativeElement.querySelector('[data-direction="-1"]') as HTMLElement | null;
+		expect(indicator).not.toBeNull();
+		expect(indicator?.getAttribute('aria-label')).toContain('gegen den Uhrzeigersinn');
+		expect(fixture.nativeElement.textContent).not.toContain('Gegen den Uhrzeigersinn');
+	});
 });

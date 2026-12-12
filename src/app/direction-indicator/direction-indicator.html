@@ -1,0 +1,22 @@
+@for (dir of [direction()]; track dir) {
+	<div
+		class="dir"
+		[class.dir--ccw]="dir === -1"
+		[attr.data-direction]="dir"
+		[attr.data-active-color]="activeColor()"
+		role="img"
+		[attr.aria-label]="ariaLabel()"
+		[attr.title]="ariaLabel()"
+	>
+		<span class="dir__pulse" aria-hidden="true"></span>
+		<span class="dir__rotor" aria-hidden="true">
+			<svg class="dir__svg" viewBox="0 0 48 48" focusable="false">
+				<circle class="dir__track" cx="24" cy="24" r="16" />
+				<path class="dir__arc" d="M 12.69 12.69 A 16 16 0 0 1 40 22" />
+				<polygon class="dir__head" points="40,29 34.8,20.5 45.2,20.5" />
+				<path class="dir__arc" d="M 35.31 35.31 A 16 16 0 0 1 8 26" />
+				<polygon class="dir__head" points="8,19 2.8,27.5 13.2,27.5" />
+			</svg>
+		</span>
+	</div>
+}

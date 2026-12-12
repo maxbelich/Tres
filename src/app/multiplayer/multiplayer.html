@@ -263,16 +263,16 @@
 				</div>
 
 				<div class="status" [attr.data-active-color]="v.activeColor">
-					<p class="status__color">
-						<span aria-hidden="true">{{ colorSymbols[v.activeColor] }}</span>
-						{{ colorNames[v.activeColor] }}
-					</p>
-					<p class="status__direction">
-						{{ v.direction === 1 ? '↻ Im Uhrzeigersinn' : '↺ Gegen den Uhrzeigersinn' }}
-					</p>
-					@if (v.pendingDraw > 0) {
-						<p class="status__penalty">Strafe: +{{ v.pendingDraw }} Karten</p>
-					}
+					<app-direction-indicator [direction]="v.direction" [activeColor]="v.activeColor" />
+					<div class="status__meta">
+						<p class="status__color">
+							<span aria-hidden="true">{{ colorSymbols[v.activeColor] }}</span>
+							{{ colorNames[v.activeColor] }}
+						</p>
+						@if (v.pendingDraw > 0) {
+							<p class="status__penalty">Strafe: +{{ v.pendingDraw }} Karten</p>
+						}
+					</div>
 				</div>
 			</section>
 

@@ -1,0 +1,147 @@
+:host {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+}
+
+.dir {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 3rem;
+	height: 3rem;
+	border: 1px solid rgb(240 201 135 / 0.28);
+	border-radius: 50%;
+	background: rgb(8 21 16 / 0.55);
+	color: var(--gold);
+	animation: dir-flip 360ms var(--ease-out);
+}
+
+.dir[data-active-color='red'] {
+	--dir-accent: #ff8a80;
+}
+
+.dir[data-active-color='yellow'] {
+	--dir-accent: #ffd54f;
+}
+
+.dir[data-active-color='green'] {
+	--dir-accent: #7fd1a0;
+}
+
+.dir[data-active-color='blue'] {
+	--dir-accent: #8ab4ff;
+}
+
+.dir__pulse {
+	position: absolute;
+	inset: -3px;
+	border: 2px solid var(--dir-accent, var(--gold));
+	border-radius: 50%;
+	opacity: 0;
+	pointer-events: none;
+	animation: dir-ring-flash 460ms var(--ease-out);
+}
+
+.dir__rotor {
+	display: grid;
+	place-items: center;
+	width: 2.35rem;
+	height: 2.35rem;
+	animation: dir-spin-cw 6.5s linear infinite;
+}
+
+.dir--ccw .dir__rotor {
+	animation-name: dir-spin-ccw;
+}
+
+.dir__svg {
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+.dir--ccw .dir__svg {
+	transform: scaleX(-1);
+}
+
+.dir__track {
+	fill: none;
+	stroke: rgb(255 255 255 / 0.08);
+	stroke-width: 2;
+}
+
+.dir__arc {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 3.1;
+	stroke-linecap: round;
+}
+
+.dir__head {
+	fill: var(--dir-accent, var(--gold));
+}
+
+@keyframes dir-spin-cw {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes dir-spin-ccw {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(-360deg);
+	}
+}
+
+@keyframes dir-flip {
+	0% {
+		transform: scale(0.84);
+		border-color: var(--dir-accent, var(--gold));
+	}
+	55% {
+		transform: scale(1.12);
+		border-color: var(--dir-accent, var(--gold));
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+@keyframes dir-ring-flash {
+	0% {
+		opacity: 0.85;
+		transform: scale(0.92);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(1.25);
+	}
+}
+
+@media (max-width: 640px) {
+	.dir {
+		width: 2.45rem;
+		height: 2.45rem;
+	}
+
+	.dir__rotor {
+		width: 1.95rem;
+		height: 1.95rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dir,
+	.dir__rotor,
+	.dir__pulse {
+		animation: none;
+	}
+}

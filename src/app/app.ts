@@ -3,6 +3,7 @@ import { CardComponent } from './card/card';
 import { RulesDialogComponent } from './rules-dialog/rules-dialog';
 import { StatsDialogComponent } from './stats-dialog/stats-dialog';
 import { ColorDialogComponent } from './color-dialog/color-dialog';
+import { DirectionIndicatorComponent } from './direction-indicator/direction-indicator';
 import { MultiplayerComponent } from './multiplayer/multiplayer';
 import { MultiplayerService } from './multiplayer/multiplayer.service';
 import { RoundScoreComponent, ScoreRow } from './round-score/round-score';
@@ -37,6 +38,7 @@ const CARD_BACK: Card = { id: 'back', color: 'wild', type: 'wild', value: null }
 		RulesDialogComponent,
 		StatsDialogComponent,
 		ColorDialogComponent,
+		DirectionIndicatorComponent,
 		MultiplayerComponent,
 		RoundScoreComponent
 	],
@@ -169,10 +171,6 @@ export class App {
 	});
 
 	readonly isHandCrowded = computed(() => (this.state()?.players[0]?.hand.length ?? 0) >= 8);
-
-	readonly directionHint = computed(() =>
-		this.state()?.direction === -1 ? '↺ Gegen den Uhrzeigersinn' : '↻ Im Uhrzeigersinn'
-	);
 
 	readonly tresOpen = computed(() => this.state()?.tresWindowPlayer === 0);
 
