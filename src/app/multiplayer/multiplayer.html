@@ -286,9 +286,18 @@
 
 			@if (v.tresWindow) {
 				<div class="tres-banner" role="status" aria-live="assertive">
-					<span>Nur noch 1 Karte ({{ tresSeconds() }} s) – sonst +2 Strafkarten!</span>
-					<button type="button" class="button button--primary" (click)="callTres()">
-						Tres! rufen
+					<div class="tres-banner__info">
+						@for (sec of [tresSeconds()]; track sec) {
+							<span class="tres-countdown" aria-hidden="true">{{ sec }}</span>
+						}
+						<span class="tres-banner__text">
+							Nur noch 1 Karte ({{ tresSeconds() }} s) – sonst +2 Strafkarten!
+						</span>
+					</div>
+					<button type="button" class="button button--primary tres-button" (click)="callTres()">
+						@for (sec of [tresSeconds()]; track sec) {
+							<span class="tres-button__label">Tres! rufen</span>
+						}
 					</button>
 				</div>
 			}
