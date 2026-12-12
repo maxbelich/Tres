@@ -1,0 +1,68 @@
+@if (roundScore(); as score) {
+	<section class="score-box" aria-label="Punktewertung">
+		<div class="score-hero">
+			<span class="score-hero__delta">+{{ score.points }} Punkte</span>
+			<span class="score-hero__sub">
+				für <strong>{{ score.winnerName }}</strong> · Runde {{ roundNumber() }}
+			</span>
+		</div>
+
+		@if (score.breakdown.length > 0) {
+			<div class="breakdown">
+				<h2 class="section-title">Restkarten der Gegner</h2>
+				<ul class="breakdown__list">
+					@for (entry of score.breakdown; track entry.playerId) {
+						<li class="breakdown__row">
+							<div class="breakdown__head">
+								<strong>{{ entry.name }}</strong>
+								<span class="breakdown__sum">
+									{{ cardCountLabel(entry.cardCount) }} · <b>{{ entry.points }} Pkt.</b>
+								</span>
+							</div>
+							@if (entry.cards.length > 0) {
+								<div class="breakdown__cards">
+									@for (card of entry.cards; track card.id) {
+										<span
+											class="chip"
+											[attr.data-color]="card.color"
+											[attr.title]="cardAria(card)"
+											[attr.aria-label]="cardAria(card)"
+										>
+											<span class="chip__sym" aria-hidden="true">{{ colorSymbol(card) }} {{ cardSymbol(card) }}</span>
+											<span class="chip__pts">{{ points(card) }}</span>
+										</span>
+									}
+								</div>
+							}
+						</li>
+					}
+				</ul>
+			</div>
+		}
+	</section>
+}
+
+@if (sortedBoard().length > 0) {
+	<section class="standings" aria-label="Gesamtpunktestand">
+		<h2 class="section-title">Gesamtpunktestand</h2>
+		<ol class="standings__list">
+			@for (row of sortedBoard(); track row.id; let rank = $index) {
+				<li class="standings__row" [class.standings__row--leader]="rank === 0 && row.score > 0">
+					<span class="standings__rank">{{ rank + 1 }}.</span>
+					<span class="standings__name">
+						{{ row.name }}
+						@if (row.isSelf) {
+							<em class="tag">du</em>
+						}
+					</span>
+					<span class="standings__pts">
+						@if (row.roundDelta > 0) {
+							<span class="standings__delta">+{{ row.roundDelta }}</span>
+						}
+						<strong>{{ row.score }} Pkt.</strong>
+					</span>
+				</li>
+			}
+		</ol>
+	</section>
+}

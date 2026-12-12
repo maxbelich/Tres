@@ -1,5 +1,17 @@
 # Changelog – tres
 
+## [2026-12-12] – Punktewertung & Feinschliff
+
+- Punktezähler für Einzel- und Mehrspieler: Zahlenkarten 1:1 (0–9), Sonderkarten (Aussetzen, Drehen, +2) = 20 Punkte, Wild-Karten (Farbe wählen, +4) = 50 Punkte; der Sieger erhält die Punkte aller gegnerischen Restkarten
+- Detaillierte Restkarten-Aufschlüsselung und fortlaufender Gesamtpunktestand über mehrere Runden (Einzelspiel & Mehrspieler)
+- Handwert-Anzeige („X Karten · Y Pkt.“) und Punktestatistik (Gesamtpunkte, beste Runde, Ø Punkte pro Sieg)
+- Mehrspieler-Rematch („Nächste Runde starten“) im selben Raum mit fortlaufendem Punktestand
+- Einladungslinks (`?room=CODE`) zum direkten Beitreten sowie Kopier-Buttons für Code und Link mit Live-Feedback
+- Wild-Farbwahl im Mehrspieler abbrechbar (`cancel-wild` / Escape); Formular-Bestätigung per Enter
+- Render-Kaltstart-Vorabweckruf (`/api/health`) und Kaltstart-Hinweis auch beim Erstellen/Beitreten
+- Klickbarer Nachziehstapel, prominente `+X`-Strafanzeige, Aktionsverlauf (`lastAction`), Hand-Sortierung (umschaltbar), Menü-/Regeln-Zugriff im Spiel, optionale Web-Audio-Soundeffekte und natives `<dialog>` für Regeln & Statistik
+- Starke Bots werfen nun bevorzugt höhere Zahlenkarten zuerst ab, um gegnerische Punkte zu minimieren
+
 ## [2026-12-12] – Epic 4
 
 - Mehrspieler über Raumcode für 2–4 Personen; freie Plätze werden beim Start mit Bots gefüllt

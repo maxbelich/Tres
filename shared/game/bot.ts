@@ -1,4 +1,4 @@
-import { Card, CardColor, CardType, COLORS } from './cards';
+import { Card, CardColor, CardType, COLORS, cardPoints } from './cards';
 import { GameState, playableCards } from './game-logic';
 
 export type BotDifficulty = 'easy' | 'normal' | 'strong';
@@ -85,7 +85,9 @@ function strongChoice(state: GameState, playerIndex: number, options: readonly C
 	const numbers = options.filter((card) => card.type === 'number');
 	if (numbers.length > 0) {
 		const dominant = dominantColor(state, playerIndex);
-		return numbers.find((card) => card.color === dominant) ?? numbers[0];
+		const dominantNumbers = numbers.filter((card) => card.color === dominant);
+		const candidates = dominantNumbers.length > 0 ? dominantNumbers : numbers;
+		return [...candidates].sort((a, b) => cardPoints(b) - cardPoints(a))[0];
 	}
 
 	const nextIndex =

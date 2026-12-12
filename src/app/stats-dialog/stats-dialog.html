@@ -1,89 +1,101 @@
-<div class="overlay" role="presentation" (click)="close.emit()">
-	<section
-		class="dialog"
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="stats-title"
-		(click)="$event.stopPropagation()"
-	>
-		<header class="dialog__header">
-			<h2 id="stats-title">Statistik</h2>
-			<button type="button" class="dialog__close" autofocus (click)="close.emit()">Schließen</button>
-		</header>
+<dialog
+	#dialog
+	class="dialog"
+	aria-labelledby="stats-title"
+	[attr.closedby]="'any'"
+	(close)="onNativeClose()"
+>
+	<header class="dialog__header">
+		<h1 id="stats-title">Statistik</h1>
+		<form method="dialog">
+			<button type="submit" class="dialog__close" autofocus>Schließen</button>
+		</form>
+	</header>
 
-		<div class="dialog__body">
-			@if (summary().games === 0) {
-				<p class="empty">Noch keine Runden gespielt. Starte eine Partie und das Ergebnis erscheint hier.</p>
-			} @else {
-				<div class="metrics">
-					<div class="metric">
-						<span class="metric__value">{{ summary().games }}</span>
-						<span class="metric__label">Partien</span>
-					</div>
-					<div class="metric">
-						<span class="metric__value">{{ summary().wins }}</span>
-						<span class="metric__label">Siege</span>
-					</div>
-					<div class="metric">
-						<span class="metric__value">{{ summary().losses }}</span>
-						<span class="metric__label">Niederlagen</span>
-					</div>
-					<div class="metric">
-						<span class="metric__value">{{ percent(summary().winRate) }}</span>
-						<span class="metric__label">Siegquote</span>
-					</div>
-					<div class="metric">
-						<span class="metric__value">{{ summary().currentStreak }}</span>
-						<span class="metric__label">Serie aktuell</span>
-					</div>
-					<div class="metric">
-						<span class="metric__value">{{ summary().bestStreak }}</span>
-						<span class="metric__label">Beste Serie</span>
-					</div>
+	<div class="dialog__body">
+		@if (summary().games === 0) {
+			<p class="empty">Noch keine Runden gespielt. Starte eine Partie und das Ergebnis erscheint hier.</p>
+		} @else {
+			<div class="metrics">
+				<div class="metric">
+					<span class="metric__value">{{ summary().games }}</span>
+					<span class="metric__label">Partien</span>
 				</div>
+				<div class="metric">
+					<span class="metric__value">{{ summary().wins }}</span>
+					<span class="metric__label">Siege</span>
+				</div>
+				<div class="metric">
+					<span class="metric__value">{{ percent(summary().winRate) }}</span>
+					<span class="metric__label">Siegquote</span>
+				</div>
+				<div class="metric metric--accent">
+					<span class="metric__value">{{ summary().totalPoints }}</span>
+					<span class="metric__label">Punkte gesamt</span>
+				</div>
+				<div class="metric">
+					<span class="metric__value">{{ summary().bestRoundPoints }}</span>
+					<span class="metric__label">Beste Runde</span>
+				</div>
+				<div class="metric">
+					<span class="metric__value">{{ summary().averageWinPoints }}</span>
+					<span class="metric__label">Ø Pkt. / Sieg</span>
+				</div>
+				<div class="metric">
+					<span class="metric__value">{{ summary().losses }}</span>
+					<span class="metric__label">Niederlagen</span>
+				</div>
+				<div class="metric">
+					<span class="metric__value">{{ summary().currentStreak }}</span>
+					<span class="metric__label">Serie aktuell</span>
+				</div>
+				<div class="metric">
+					<span class="metric__value">{{ summary().bestStreak }}</span>
+					<span class="metric__label">Beste Serie</span>
+				</div>
+			</div>
 
-				<h3>Nach Schwierigkeit</h3>
-				<ul class="difficulty-list">
-					@for (difficulty of difficulties; track difficulty) {
-						<li>
-							<span class="difficulty-list__name">{{ difficultyNames[difficulty] }}</span>
-							<span>
-								{{ difficultyGames(difficulty) }} Partien ·
-								{{ difficultyWins(difficulty) }} Siege ·
-								{{ difficultyWinRate(difficulty) }}
-							</span>
-						</li>
-					}
-				</ul>
+			<h2>Nach Schwierigkeit</h2>
+			<ul class="difficulty-list">
+				@for (difficulty of difficulties; track difficulty) {
+					<li>
+						<span class="difficulty-list__name">{{ difficultyNames[difficulty] }}</span>
+						<span>
+							{{ difficultyGames(difficulty) }} Partien ·
+							{{ difficultyWins(difficulty) }} Siege ·
+							{{ difficultyWinRate(difficulty) }}
+						</span>
+					</li>
+				}
+			</ul>
 
-				<h3>Letzte Runden</h3>
-				<ul class="history-list">
-					@for (round of summary().recent; track $index) {
-						<li>
-							<span [class.history-list__result--won]="round.won">{{ resultLabel(round) }}</span>
-							<span class="history-list__date">{{ formatDate(round.playedAt) }}</span>
-						</li>
-					}
-				</ul>
+			<h2>Letzte Runden</h2>
+			<ul class="history-list">
+				@for (round of summary().recent; track $index) {
+					<li>
+						<span [class.history-list__result--won]="round.won">{{ resultLabel(round) }}</span>
+						<span class="history-list__date">{{ formatDate(round.playedAt) }}</span>
+					</li>
+				}
+			</ul>
 
-				<p class="note">Alle Werte beziehen sich auf die letzten 50 gespeicherten Runden.</p>
-			}
-		</div>
+			<p class="note">Alle Werte beziehen sich auf die letzten 50 gespeicherten Einzelspiel-Runden.</p>
+		}
+	</div>
 
-		<footer class="dialog__footer">
-			@if (confirmingReset()) {
-				<span class="dialog__warning">Wirklich alle Ergebnisse löschen?</span>
-				<button type="button" class="button button--danger" (click)="confirmReset()">
-					Ja, löschen
-				</button>
-				<button type="button" class="button button--ghost" (click)="confirmingReset.set(false)">
-					Abbrechen
-				</button>
-			} @else {
-				<button type="button" class="button button--ghost" (click)="confirmingReset.set(true)">
-					Statistik zurücksetzen
-				</button>
-			}
-		</footer>
-	</section>
-</div>
+	<footer class="dialog__footer">
+		@if (confirmingReset()) {
+			<span class="dialog__warning">Wirklich alle Ergebnisse löschen?</span>
+			<button type="button" class="button button--danger" (click)="confirmReset()">
+				Ja, löschen
+			</button>
+			<button type="button" class="button button--ghost" (click)="confirmingReset.set(false)">
+				Abbrechen
+			</button>
+		} @else {
+			<button type="button" class="button button--ghost" (click)="confirmingReset.set(true)">
+				Statistik zurücksetzen
+			</button>
+		}
+	</footer>
+</dialog>

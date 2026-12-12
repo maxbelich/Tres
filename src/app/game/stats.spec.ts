@@ -41,8 +41,15 @@ class MemoryStorage implements Storage {
 	}
 }
 
-function round(playedAt: string, won: boolean, difficulty: RoundResult['difficulty'] = 'normal'): RoundResult {
-	return { playedAt, botCount: 2, difficulty, won };
+function round(
+	playedAt: string,
+	won: boolean,
+	difficulty: RoundResult['difficulty'] = 'normal',
+	points?: number
+): RoundResult {
+	return points === undefined
+		? { playedAt, botCount: 2, difficulty, won }
+		: { playedAt, botCount: 2, difficulty, won, points };
 }
 
 describe('summarize', () => {
@@ -73,8 +80,23 @@ describe('summarize', () => {
 
 		expect(summary.games).toBe(0);
 		expect(summary.winRate).toBe(0);
+		expect(summary.totalPoints).toBe(0);
+		expect(summary.bestRoundPoints).toBe(0);
+		expect(summary.averageWinPoints).toBe(0);
 		expect(summary.currentStreak).toBe(0);
 		expect(summary.bestStreak).toBe(0);
+	});
+
+	it('berechnet Gesamtpunkte, beste Runde und Durchschnitt pro Sieg', () => {
+		const summary = summarize([
+			round('2026-12-12T10:00:00.000Z', true, 'normal', 80),
+			round('2026-12-12T09:00:00.000Z', false, 'normal', 0),
+			round('2026-12-12T08:00:00.000Z', true, 'strong', 40)
+		]);
+
+		expect(summary.totalPoints).toBe(120);
+		expect(summary.bestRoundPoints).toBe(80);
+		expect(summary.averageWinPoints).toBe(60);
 	});
 });
 

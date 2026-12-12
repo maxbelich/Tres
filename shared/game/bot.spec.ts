@@ -107,6 +107,18 @@ describe('chooseBotCard', () => {
 		expect(chooseBotCard(game, 0, 'normal')?.id).toBe('wild-1');
 		expect(chooseBotCard(game, 0, 'strong')?.id).toBe('red-9');
 	});
+
+	it('legt auf Stark höhere Zahlenkarten zuerst ab, um Punkte zu sparen', () => {
+		const game = state(
+			[
+				[card('red-1', 'red', 'number', 1), card('red-8', 'red', 'number', 8)],
+				[card('green-7', 'green', 'number', 7)]
+			],
+			[card('red-5', 'red', 'number', 5)]
+		);
+
+		expect(chooseBotCard(game, 0, 'strong')?.id).toBe('red-8');
+	});
 });
 
 describe('chooseBotColor', () => {

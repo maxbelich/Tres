@@ -1,28 +1,78 @@
 <main class="mp">
 	<header class="mp__bar">
-		<span class="mp__brand">tres · Mehrspieler</span>
-		@if (!view()) {
-			<button type="button" class="button button--ghost button--small" (click)="back.emit()">
-				Zurück
+		<div class="mp__bar-left">
+			<span class="mp__brand">tres · Mehrspieler</span>
+			@if (view(); as v) {
+				@if (v.status === 'playing') {
+					<span class="score-pill">
+						Runde {{ v.roundNumber }} · Du: <strong>{{ selfScore() }} Pkt.</strong>
+					</span>
+				}
+			}
+		</div>
+		<div class="mp__bar-actions">
+			<button
+				type="button"
+				class="button button--ghost button--small"
+				[attr.aria-pressed]="muted()"
+				[attr.aria-label]="muted() ? 'Ton einschalten' : 'Ton ausschalten'"
+				(click)="toggleMute()"
+			>
+				{{ muted() ? 'Ton aus' : 'Ton an' }}
 			</button>
-		}
+			<button type="button" class="button button--ghost button--small" (click)="showRules.set(true)">
+				Regeln
+			</button>
+			@if (!view()) {
+				<button type="button" class="button button--ghost button--small" (click)="closeMenu()">
+					Zurück
+				</button>
+			} @else if (view()?.status === 'playing') {
+				@if (confirmingLeave()) {
+					<button type="button" class="button button--danger button--small" (click)="leaveToMenu()">
+						Verlassen?
+					</button>
+					<button
+						type="button"
+						class="button button--ghost button--small"
+						(click)="confirmingLeave.set(false)"
+					>
+						Weiter
+					</button>
+				} @else {
+					<button
+						type="button"
+						class="button button--ghost button--small"
+						(click)="confirmingLeave.set(true)"
+					>
+						Verlassen
+					</button>
+				}
+			}
+		</div>
 	</header>
 
 	@if (view(); as v) {
 		@if (v.status === 'lobby') {
 			<section class="panel">
 				<h1>Lobby</h1>
-				<p class="lead">Teile den Code, damit andere beitreten können.</p>
+				<p class="lead">Teile den Code oder Einladungslink, damit andere direkt beitreten können.</p>
 
 				<div class="room-code">
 					<strong>{{ v.code }}</strong>
-					<button type="button" class="button button--ghost button--small" (click)="copyCode()">
-						{{ copied() ? 'Kopiert' : 'Kopieren' }}
-					</button>
+					<div class="room-code__actions">
+						<button type="button" class="button button--ghost button--small" (click)="copyCode()">
+							{{ copiedKind() === 'code' ? 'Code kopiert' : 'Code kopieren' }}
+						</button>
+						<button type="button" class="button button--ghost button--small" (click)="copyInviteLink()">
+							{{ copiedKind() === 'link' ? 'Link kopiert' : 'Link kopieren' }}
+						</button>
+					</div>
 				</div>
+				<p class="copy-status" role="status" aria-live="polite">{{ copyFeedback() }}</p>
 
 				<p class="meta">
-					{{ difficultyNames[v.difficulty] }} · {{ v.totalPlayers }} Plätze · Ziel: alle Karten loswerden
+					{{ difficultyNames[v.difficulty] }} · {{ v.totalPlayers }} Plätze · Punktewertung aktiv
 				</p>
 
 				<ul class="players">
@@ -71,16 +121,40 @@
 				}
 			</section>
 		} @else if (v.status === 'finished') {
-			<section class="panel">
+			<section class="panel panel--wide">
 				<h1>
 					{{ v.winner === v.self.seat ? 'Gewonnen!' : winnerName() + ' gewinnt' }}
 				</h1>
-				<p class="lead">Die Runde ist vorbei.</p>
+				<p class="lead">Runde {{ v.roundNumber }} im Raum {{ v.code }} ist vorbei.</p>
+
+				<app-round-score
+					[roundScore]="v.roundScore"
+					[scoreboard]="scoreboard()"
+					[roundNumber]="v.roundNumber"
+				/>
+
 				<div class="actions">
-					<button type="button" class="button button--primary" (click)="leaveToMenu()">
+					@if (isCreator()) {
+						<button
+							type="button"
+							class="button button--primary"
+							[disabled]="busy()"
+							(click)="rematchRoom()"
+						>
+							Nächste Runde starten
+						</button>
+					}
+					<button type="button" class="button button--ghost" (click)="leaveToMenu()">
 						Zurück zum Menü
 					</button>
 				</div>
+
+				@if (!isCreator()) {
+					<p class="hint">Warte auf die erstellende Person für die nächste Runde …</p>
+				}
+				@if (error(); as message) {
+					<p class="error">{{ message }}</p>
+				}
 			</section>
 		} @else {
 			@if (connection() !== 'ok') {
@@ -92,7 +166,7 @@
 				</p>
 			}
 			@if (serverStarting()) {
-				<p class="banner">Server startet …</p>
+				<p class="banner" role="status">Server wacht auf (Render Free-Tier, bis zu 60 s) …</p>
 			}
 
 			<p class="mp__meta">Raum {{ v.code }} · Du bist {{ v.self.name }}</p>
@@ -104,6 +178,10 @@
 					{{ currentPlayerName() }} ist dran.
 				}
 			</p>
+
+			@if (v.lastAction; as action) {
+				<p class="last-action" aria-live="polite">{{ action }}</p>
+			}
 
 			@if (v.tresWindow) {
 				<div class="tres-banner" role="status" aria-live="assertive">
@@ -124,7 +202,7 @@
 						<div>
 							<strong>{{ player.name }}</strong>
 							<span class="opponent__meta">
-								{{ cardCountLabel(player.cardCount) }} · {{ playerLabel(player) }}
+								{{ cardCountLabel(player.cardCount) }} · {{ player.score ?? 0 }} Pkt. · {{ playerLabel(player) }}
 							</span>
 						</div>
 						@if (player.hasTresWindow) {
@@ -137,7 +215,17 @@
 			<section class="table-center" aria-label="Tischmitte">
 				<div class="pile">
 					<span class="pile__label">Nachziehen</span>
-					<div class="deck"><span>{{ v.deckCount }}</span></div>
+					<button
+						type="button"
+						class="deck"
+						[class.deck--interactive]="deckInteractive()"
+						[disabled]="!deckInteractive()"
+						[attr.aria-label]="deckAriaLabel()"
+						(click)="clickDeck()"
+					>
+						<app-card [card]="cardBack" [faceDown]="true" />
+						<span class="deck__count">{{ v.deckCount }}</span>
+					</button>
 				</div>
 
 				<div class="pile">
@@ -145,15 +233,25 @@
 					@if (v.discardTop; as top) {
 						<div class="discard" [attr.data-active-color]="v.activeColor">
 							<app-card [card]="top" />
+							@if (v.pendingDraw > 0) {
+								<span class="penalty-badge" role="status">+{{ v.pendingDraw }}</span>
+							}
 						</div>
 					}
 				</div>
 
-				<p class="status" [attr.data-active-color]="v.activeColor">
-					<span aria-hidden="true">{{ colorSymbols[v.activeColor] }}</span>
-					Farbe: {{ colorNames[v.activeColor] }}
-					<span class="status__direction">Richtung: {{ v.direction === 1 ? '↻' : '↺' }}</span>
-				</p>
+				<div class="status" [attr.data-active-color]="v.activeColor">
+					<p class="status__color">
+						<span aria-hidden="true">{{ colorSymbols[v.activeColor] }}</span>
+						Farbe: {{ colorNames[v.activeColor] }}
+					</p>
+					<p class="status__direction">
+						{{ v.direction === 1 ? '↻ Im Uhrzeigersinn' : '↺ Gegen den Uhrzeigersinn' }}
+					</p>
+					@if (v.pendingDraw > 0) {
+						<p class="status__penalty">Offene Strafe: +{{ v.pendingDraw }} Karten</p>
+					}
+				</div>
 			</section>
 
 			<section class="actions" aria-label="Aktionen">
@@ -177,9 +275,21 @@
 			</section>
 
 			<section class="hand" aria-label="Deine Hand">
-				<h2 class="hand__title">Deine Hand ({{ v.hand.length }})</h2>
+				<div class="hand__header">
+					<h2 class="hand__title">
+						Deine Hand ({{ cardCountLabel(v.hand.length) }} · {{ handPointValue() }} Pkt.)
+					</h2>
+					<button
+						type="button"
+						class="sort-toggle"
+						[attr.aria-pressed]="isHandSorted()"
+						(click)="toggleSortHand()"
+					>
+						{{ isHandSorted() ? 'Sortiert' : 'Unsortiert' }}
+					</button>
+				</div>
 				<div class="hand__cards">
-					@for (card of v.hand; track card.id) {
+					@for (card of displayedHand(); track card.id) {
 						<button
 							type="button"
 							class="hand__card"
@@ -189,6 +299,9 @@
 							(click)="play(card)"
 						>
 							<app-card [card]="card" />
+							@if (cardTooltip(card); as tip) {
+								<span class="hand__tooltip" aria-hidden="true">{{ tip }}</span>
+							}
 						</button>
 					}
 				</div>
@@ -199,8 +312,14 @@
 			}
 
 			@if (v.pendingWildCardId !== null && isMyTurn()) {
-				<div class="overlay" role="presentation">
-					<section class="dialog" role="dialog" aria-modal="true" aria-labelledby="mp-color-title">
+				<div class="overlay" role="presentation" (click)="cancelWild()">
+					<section
+						class="dialog"
+						role="dialog"
+						aria-modal="true"
+						aria-labelledby="mp-color-title"
+						(click)="$event.stopPropagation()"
+					>
 						<h2 id="mp-color-title">Farbe wählen</h2>
 						<div class="color-grid">
 							@for (color of colors; track color) {
@@ -216,6 +335,9 @@
 								</button>
 							}
 						</div>
+						<button type="button" class="button button--ghost" (click)="cancelWild()">
+							Abbrechen
+						</button>
 					</section>
 				</div>
 			}
@@ -224,6 +346,9 @@
 		<section class="panel">
 			<h1>Verbinde …</h1>
 			<p class="lead">Wiedereinstieg in den Raum.</p>
+			@if (serverStarting()) {
+				<p class="banner" role="status">Server wacht auf (Render Free-Tier, bis zu 60 s) …</p>
+			}
 			@if (error(); as message) {
 				<p class="error">{{ message }}</p>
 				<div class="actions">
@@ -240,18 +365,22 @@
 				Spielt zu zweit bis zu viert über einen Raumcode. Freie Plätze werden beim Start mit Bots gefüllt.
 			</p>
 
-			<label class="field">
-				<span>Dein Name</span>
-				<input
-					type="text"
-					maxlength="16"
-					[value]="name()"
-					(input)="name.set($any($event.target).value)"
-					autocomplete="nickname"
-				/>
-			</label>
+			@if (serverStarting()) {
+				<p class="banner" role="status">Server wacht auf (Render Free-Tier, bis zu 60 s) …</p>
+			}
 
 			@if (mode() === 'menu') {
+				<label class="field">
+					<span>Dein Name</span>
+					<input
+						type="text"
+						maxlength="16"
+						[value]="name()"
+						(input)="name.set($any($event.target).value)"
+						autocomplete="nickname"
+					/>
+				</label>
+
 				<div class="actions">
 					<button type="button" class="button button--primary" (click)="showCreate()">
 						Raum erstellen
@@ -261,78 +390,105 @@
 					</button>
 				</div>
 			} @else if (mode() === 'create') {
-				<div class="choice" role="group" aria-label="Spielerzahl">
-					<span class="choice__label">Spieler gesamt</span>
-					<div class="choice__options">
-						@for (count of botOptions; track count) {
-							<button
-								type="button"
-								class="choice__option"
-								[class.choice__option--active]="totalPlayers() === count"
-								[attr.aria-pressed]="totalPlayers() === count"
-								(click)="totalPlayers.set(count)"
-							>
-								{{ count }}
-							</button>
-						}
-					</div>
-				</div>
+				<form (submit)="createRoom($event)">
+					<label class="field">
+						<span>Dein Name</span>
+						<input
+							type="text"
+							maxlength="16"
+							[value]="name()"
+							(input)="name.set($any($event.target).value)"
+							autocomplete="nickname"
+							required
+						/>
+					</label>
 
-				<div class="choice" role="group" aria-label="Schwierigkeit">
-					<span class="choice__label">Bot-Schwierigkeit</span>
-					<div class="choice__options">
-						@for (level of difficulties; track level) {
-							<button
-								type="button"
-								class="choice__option choice__option--wide"
-								[class.choice__option--active]="difficulty() === level"
-								[attr.aria-pressed]="difficulty() === level"
-								(click)="difficulty.set(level)"
-							>
-								{{ difficultyNames[level] }}
-							</button>
-						}
+					<div class="choice" role="group" aria-label="Spielerzahl">
+						<span class="choice__label">Spieler gesamt</span>
+						<div class="choice__options">
+							@for (count of botOptions; track count) {
+								<button
+									type="button"
+									class="choice__option"
+									[class.choice__option--active]="totalPlayers() === count"
+									[attr.aria-pressed]="totalPlayers() === count"
+									(click)="totalPlayers.set(count)"
+								>
+									{{ count }}
+								</button>
+							}
+						</div>
 					</div>
-				</div>
 
-				<div class="actions">
-					<button
-						type="button"
-						class="button button--primary"
-						[disabled]="busy() || name().trim().length === 0"
-						(click)="createRoom()"
-					>
-						Raum erstellen
-					</button>
-					<button type="button" class="button button--ghost" (click)="mode.set('menu')">
-						Zurück
-					</button>
-				</div>
+					<div class="choice" role="group" aria-label="Schwierigkeit">
+						<span class="choice__label">Bot-Schwierigkeit</span>
+						<div class="choice__options">
+							@for (level of difficulties; track level) {
+								<button
+									type="button"
+									class="choice__option choice__option--wide"
+									[class.choice__option--active]="difficulty() === level"
+									[attr.aria-pressed]="difficulty() === level"
+									(click)="difficulty.set(level)"
+								>
+									{{ difficultyNames[level] }}
+								</button>
+							}
+						</div>
+					</div>
+
+					<div class="actions">
+						<button
+							type="submit"
+							class="button button--primary"
+							[disabled]="busy() || name().trim().length === 0"
+						>
+							{{ busy() ? 'Erstelle …' : 'Raum erstellen' }}
+						</button>
+						<button type="button" class="button button--ghost" (click)="mode.set('menu')">
+							Zurück
+						</button>
+					</div>
+				</form>
 			} @else {
-				<label class="field">
-					<span>Raumcode</span>
-					<input
-						type="text"
-						maxlength="5"
-						autocapitalize="characters"
-						[value]="joinCode()"
-						(input)="joinCode.set($any($event.target).value.toUpperCase())"
-					/>
-				</label>
+				<form (submit)="joinRoom($event)">
+					<label class="field">
+						<span>Dein Name</span>
+						<input
+							type="text"
+							maxlength="16"
+							[value]="name()"
+							(input)="name.set($any($event.target).value)"
+							autocomplete="nickname"
+							required
+						/>
+					</label>
 
-				<div class="actions">
-					<button
-						type="button"
-						class="button button--primary"
-						[disabled]="busy() || name().trim().length === 0 || joinCode().trim().length !== 5"
-						(click)="joinRoom()"
-					>
-						Beitreten
-					</button>
-					<button type="button" class="button button--ghost" (click)="mode.set('menu')">
-						Zurück
-					</button>
-				</div>
+					<label class="field">
+						<span>Raumcode</span>
+						<input
+							type="text"
+							maxlength="5"
+							autocapitalize="characters"
+							[value]="joinCode()"
+							(input)="joinCode.set($any($event.target).value.replace(/\s+/g, '').toUpperCase())"
+							required
+						/>
+					</label>
+
+					<div class="actions">
+						<button
+							type="submit"
+							class="button button--primary"
+							[disabled]="busy() || name().trim().length === 0 || joinCode().trim().length !== 5"
+						>
+							{{ busy() ? 'Trete bei …' : 'Beitreten' }}
+						</button>
+						<button type="button" class="button button--ghost" (click)="mode.set('menu')">
+							Zurück
+						</button>
+					</div>
+				</form>
 			}
 
 			@if (error(); as message) {
@@ -341,3 +497,7 @@
 		</section>
 	}
 </main>
+
+@if (showRules()) {
+	<app-rules-dialog (close)="showRules.set(false)" />
+}

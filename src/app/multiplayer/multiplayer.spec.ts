@@ -16,10 +16,29 @@ function baseView(overrides: Partial<RoomView> = {}): RoomView {
 		status: 'lobby',
 		difficulty: 'normal',
 		totalPlayers: 2,
+		roundNumber: 1,
 		self: { seat: 0, name: 'Max', isCreator: true },
 		players: [
-			{ seat: 0, name: 'Max', cardCount: 0, isBot: false, connected: true, isCurrent: false, hasTresWindow: false },
-			{ seat: 1, name: 'Alex', cardCount: 0, isBot: false, connected: true, isCurrent: false, hasTresWindow: false }
+			{
+				seat: 0,
+				name: 'Max',
+				cardCount: 0,
+				score: 0,
+				isBot: false,
+				connected: true,
+				isCurrent: false,
+				hasTresWindow: false
+			},
+			{
+				seat: 1,
+				name: 'Alex',
+				cardCount: 0,
+				score: 0,
+				isBot: false,
+				connected: true,
+				isCurrent: false,
+				hasTresWindow: false
+			}
 		],
 		currentPlayer: 0,
 		direction: 1,
@@ -34,6 +53,8 @@ function baseView(overrides: Partial<RoomView> = {}): RoomView {
 		tresDeadline: null,
 		winner: null,
 		lastTresCaller: null,
+		lastAction: null,
+		roundScore: null,
 		...overrides
 	};
 }
@@ -47,17 +68,25 @@ function setup(view: RoomView | null) {
 		connection: signal<'ok' | 'lost' | 'unreachable'>('ok'),
 		serverStarting: signal(false),
 		hasSession: signal(view !== null),
+		inviteCode: signal<string | null>(null),
+		warmUp: vi.fn(),
+		clearInviteCode: vi.fn(),
 		send: vi.fn((action: unknown) => {
 			sent.push(action);
 			return Promise.resolve();
 		}),
 		startRoom: vi.fn(),
+		rematchRoom: vi.fn(),
 		createRoom: vi.fn(),
 		joinRoom: vi.fn(),
 		leaveLobby: vi.fn(),
 		leaveLocal: vi.fn()
 	};
-	const fakeGame = { difficulty: signal('normal') };
+	const fakeGame = {
+		difficulty: signal('normal'),
+		sortHand: signal(true),
+		toggleSortHand: vi.fn()
+	};
 
 	TestBed.configureTestingModule({
 		imports: [MultiplayerComponent],
@@ -90,8 +119,26 @@ describe('MultiplayerComponent', () => {
 		const view = baseView({
 			status: 'playing',
 			players: [
-				{ seat: 0, name: 'Max', cardCount: 1, isBot: false, connected: true, isCurrent: true, hasTresWindow: false },
-				{ seat: 1, name: 'Alex', cardCount: 2, isBot: false, connected: true, isCurrent: false, hasTresWindow: false }
+				{
+					seat: 0,
+					name: 'Max',
+					cardCount: 1,
+					score: 0,
+					isBot: false,
+					connected: true,
+					isCurrent: true,
+					hasTresWindow: false
+				},
+				{
+					seat: 1,
+					name: 'Alex',
+					cardCount: 2,
+					score: 0,
+					isBot: false,
+					connected: true,
+					isCurrent: false,
+					hasTresWindow: false
+				}
 			],
 			hand: [card('red-9', 'red', 9)]
 		});
@@ -109,8 +156,26 @@ describe('MultiplayerComponent', () => {
 		const view = baseView({
 			status: 'playing',
 			players: [
-				{ seat: 0, name: 'Max', cardCount: 1, isBot: false, connected: true, isCurrent: false, hasTresWindow: true },
-				{ seat: 1, name: 'Alex', cardCount: 2, isBot: false, connected: true, isCurrent: true, hasTresWindow: false }
+				{
+					seat: 0,
+					name: 'Max',
+					cardCount: 1,
+					score: 0,
+					isBot: false,
+					connected: true,
+					isCurrent: false,
+					hasTresWindow: true
+				},
+				{
+					seat: 1,
+					name: 'Alex',
+					cardCount: 2,
+					score: 0,
+					isBot: false,
+					connected: true,
+					isCurrent: true,
+					hasTresWindow: false
+				}
 			],
 			hand: [card('red-9', 'red', 9)],
 			tresWindow: true,
@@ -128,12 +193,96 @@ describe('MultiplayerComponent', () => {
 		fixture.destroy();
 	});
 
-	it('zeigt den Gewinner am Ende', () => {
-		const { fixture } = setup(
-			baseView({ status: 'finished', winner: 0 })
+	it('zeigt Gewinner, Rundenpunkte und Rematch-Button am Ende', () => {
+		const { fixture, fake } = setup(
+			baseView({
+				status: 'finished',
+				winner: 0,
+				players: [
+					{
+						seat: 0,
+						name: 'Max',
+						cardCount: 0,
+						score: 75,
+						isBot: false,
+						connected: true,
+						isCurrent: false,
+						hasTresWindow: false
+					},
+					{
+						seat: 1,
+						name: 'Alex',
+						cardCount: 2,
+						score: 0,
+						isBot: false,
+						connected: true,
+						isCurrent: false,
+						hasTresWindow: false
+					}
+				],
+				roundScore: {
+					winner: 0,
+					winnerName: 'Max',
+					points: 75,
+					breakdown: [
+						{
+							playerId: 1,
+							name: 'Alex',
+							cardCount: 2,
+							points: 75,
+							cards: [
+								{ id: 'wild-1', color: 'wild', type: 'wild', value: null },
+								{ id: 'red-skip-a', color: 'red', type: 'skip', value: null },
+								card('red-5', 'red', 5)
+							]
+						}
+					]
+				}
+			})
 		);
 
 		expect(fixture.nativeElement.textContent).toContain('Gewonnen!');
+		expect(fixture.nativeElement.textContent).toContain('+75 Punkte');
+		const rematch = fixture.nativeElement.querySelector('.actions .button--primary') as HTMLButtonElement;
+		expect(rematch.textContent).toContain('Nächste Runde');
+		rematch.click();
+		expect(fake.rematchRoom).toHaveBeenCalledTimes(1);
+		fixture.destroy();
+	});
+
+	it('erlaubt das Abbrechen der Wild-Farbwahl', () => {
+		const view = baseView({
+			status: 'playing',
+			pendingWildCardId: 'wild-0',
+			players: [
+				{
+					seat: 0,
+					name: 'Max',
+					cardCount: 1,
+					score: 0,
+					isBot: false,
+					connected: true,
+					isCurrent: true,
+					hasTresWindow: false
+				},
+				{
+					seat: 1,
+					name: 'Alex',
+					cardCount: 2,
+					score: 0,
+					isBot: false,
+					connected: true,
+					isCurrent: false,
+					hasTresWindow: false
+				}
+			]
+		});
+		const { fixture, sent } = setup(view);
+
+		const cancelBtn = fixture.nativeElement.querySelector('.dialog .button--ghost') as HTMLButtonElement;
+		expect(cancelBtn).not.toBeNull();
+		cancelBtn.click();
+		expect(sent).toEqual([{ type: 'cancel-wild' }]);
 		fixture.destroy();
 	});
 });

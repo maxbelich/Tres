@@ -1,12 +1,13 @@
 import { Card, CardColor } from './cards';
 import { BotDifficulty } from './bot';
-import { isPlayable } from './game-logic';
+import { isPlayable, RoundScore } from './game-logic';
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
 export type PlayerAction =
 	| { type: 'play'; cardId: string; color?: CardColor }
 	| { type: 'color'; color: CardColor }
+	| { type: 'cancel-wild' }
 	| { type: 'draw' }
 	| { type: 'end-turn' }
 	| { type: 'take-penalty' }
@@ -16,18 +17,20 @@ export interface PublicPlayer {
 	seat: number;
 	name: string;
 	cardCount: number;
+	score: number;
 	isBot: boolean;
 	connected: boolean;
 	isCurrent: boolean;
 	hasTresWindow: boolean;
 }
 
-/** Personalisierter Spielzustand: enthält nie die Hände anderer Personen. */
+/** Personalisierter Spielzustand: enthält nie die Hände anderer Personen während der Partie. */
 export interface RoomView {
 	code: string;
 	status: RoomStatus;
 	difficulty: BotDifficulty;
 	totalPlayers: number;
+	roundNumber: number;
 	self: {
 		seat: number;
 		name: string;
@@ -47,6 +50,8 @@ export interface RoomView {
 	tresDeadline: number | null;
 	winner: number | null;
 	lastTresCaller: number | null;
+	lastAction: string | null;
+	roundScore: RoundScore | null;
 }
 
 export function viewIsMyTurn(view: RoomView): boolean {

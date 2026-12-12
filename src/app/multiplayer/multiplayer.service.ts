@@ -1,13 +1,18 @@
 import { Injectable, signal } from '@angular/core';
 import { BotDifficulty } from '../../../shared/game/bot';
 import { PlayerAction, RoomView } from '../../../shared/game/room-types';
-import { ApiError, apiRequest } from './api';
+import { ApiError, apiBaseUrl, apiRequest } from './api';
 
 const POLL_INTERVAL_MS = 1000;
 const UNREACHABLE_AFTER_MS = 10000;
 const SLOW_SERVER_AFTER_MS = 2000;
 
 type Connection = 'ok' | 'lost' | 'unreachable';
+
+function readUrlRoomCode(): string | null {
+	const code = new URLSearchParams(globalThis.location?.search ?? '').get('room')?.trim().toUpperCase();
+	return code && /^[A-Z0-9]{5}$/.test(code) ? code : null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class MultiplayerService {
@@ -24,24 +29,42 @@ export class MultiplayerService {
 	readonly connection = signal<Connection>('ok');
 	readonly serverStarting = signal(false);
 	readonly hasSession = signal(false);
+	readonly inviteCode = signal<string | null>(null);
 
 	resume(): boolean {
 		if (this.roomCode !== null) {
 			return true;
 		}
-		const code = new URLSearchParams(globalThis.location?.search ?? '').get('room')?.toUpperCase();
+		const code = readUrlRoomCode();
 		if (!code) {
 			return false;
 		}
 		const token = this.readToken(code);
 		if (!token) {
+			this.inviteCode.set(code);
 			return false;
 		}
+		this.inviteCode.set(null);
 		this.roomCode = code;
 		this.token = token;
 		this.hasSession.set(true);
 		this.startPolling();
 		return true;
+	}
+
+	/** Weckt den Render-Server vorab auf, während der Name eingegeben wird. */
+	warmUp(): void {
+		if (typeof fetch !== 'function') {
+			return;
+		}
+		void fetch(`${apiBaseUrl()}/api/health`).catch(() => {});
+	}
+
+	clearInviteCode(): void {
+		this.inviteCode.set(null);
+		if (!this.roomCode) {
+			this.updateUrl(null);
+		}
 	}
 
 	async createRoom(name: string, totalPlayers: number, difficulty: BotDifficulty): Promise<boolean> {
@@ -73,6 +96,20 @@ export class MultiplayerService {
 		await this.run(async () => {
 			const response = await apiRequest<{ view: RoomView }>(
 				`/api/rooms/${this.roomCode}/start`,
+				{ method: 'POST', body: { token: this.token } }
+			);
+			this.view.set(response.view);
+			return true;
+		});
+	}
+
+	async rematchRoom(): Promise<void> {
+		if (!this.roomCode || !this.token) {
+			return;
+		}
+		await this.run(async () => {
+			const response = await apiRequest<{ view: RoomView }>(
+				`/api/rooms/${this.roomCode}/rematch`,
 				{ method: 'POST', body: { token: this.token } }
 			);
 			this.view.set(response.view);
@@ -140,6 +177,7 @@ export class MultiplayerService {
 	private async run(action: () => Promise<boolean>): Promise<boolean> {
 		this.busy.set(true);
 		this.error.set(null);
+		const slowTimer = setTimeout(() => this.serverStarting.set(true), SLOW_SERVER_AFTER_MS);
 		try {
 			return await action();
 		} catch (error) {
@@ -150,6 +188,8 @@ export class MultiplayerService {
 			}
 			return false;
 		} finally {
+			clearTimeout(slowTimer);
+			this.serverStarting.set(false);
 			this.busy.set(false);
 		}
 	}
@@ -158,6 +198,7 @@ export class MultiplayerService {
 		this.sessionGeneration++;
 		this.token = token;
 		this.roomCode = view.code;
+		this.inviteCode.set(null);
 		this.hasSession.set(true);
 		this.view.set(view);
 		this.writeToken(view.code, token);
@@ -173,6 +214,7 @@ export class MultiplayerService {
 		}
 		this.roomCode = null;
 		this.token = null;
+		this.inviteCode.set(null);
 		this.view.set(null);
 		this.hasSession.set(false);
 		this.error.set(message);

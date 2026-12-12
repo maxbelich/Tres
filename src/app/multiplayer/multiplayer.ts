@@ -1,6 +1,18 @@
-import { Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
+import {
+	Component,
+	DestroyRef,
+	HostListener,
+	computed,
+	effect,
+	inject,
+	output,
+	signal
+} from '@angular/core';
 import { CardComponent } from '../card/card';
+import { RulesDialogComponent } from '../rules-dialog/rules-dialog';
+import { RoundScoreComponent, ScoreRow } from '../round-score/round-score';
 import { GameService } from '../game/game.service';
+import { SoundService } from '../game/sound.service';
 import { MultiplayerService } from './multiplayer.service';
 import { BOT_DIFFICULTIES, BotDifficulty, DIFFICULTY_NAMES } from '../../../shared/game/bot';
 import {
@@ -9,16 +21,21 @@ import {
 	COLOR_SYMBOLS,
 	COLORS,
 	cardDescription,
-	cardLabel
+	cardLabel,
+	cardPoints,
+	handPoints,
+	sortHand
 } from '../../../shared/game/cards';
 import {
+	PublicPlayer,
 	viewCanDraw,
 	viewCanEndTurn,
 	viewIsMyTurn,
 	viewMustTakePenalty,
 	viewPlayableCards
 } from '../../../shared/game/room-types';
-import { PublicPlayer, RoomView } from '../../../shared/game/room-types';
+
+const CARD_BACK: Card = { id: 'back', color: 'wild', type: 'wild', value: null };
 
 function readSavedName(): string {
 	try {
@@ -38,13 +55,14 @@ function saveName(name: string): void {
 
 @Component({
 	selector: 'app-multiplayer',
-	imports: [CardComponent],
+	imports: [CardComponent, RulesDialogComponent, RoundScoreComponent],
 	templateUrl: './multiplayer.html',
 	styleUrl: './multiplayer.scss'
 })
 export class MultiplayerComponent {
 	private readonly mp = inject(MultiplayerService);
 	private readonly game = inject(GameService);
+	private readonly sound = inject(SoundService);
 
 	readonly back = output<void>();
 
@@ -66,8 +84,19 @@ export class MultiplayerComponent {
 	readonly colors = COLORS;
 	readonly colorNames = COLOR_NAMES;
 	readonly colorSymbols = COLOR_SYMBOLS;
-	readonly copied = signal(false);
+	readonly cardBack = CARD_BACK;
+
+	readonly showRules = signal(false);
+	readonly confirmingLeave = signal(false);
+	readonly copyFeedback = signal('');
+	readonly copiedKind = signal<'code' | 'link' | null>(null);
 	readonly now = signal(Date.now());
+	readonly isHandSorted = this.game.sortHand ?? signal(true);
+	readonly muted = this.sound.muted;
+
+	private copyTimer: ReturnType<typeof setTimeout> | null = null;
+	private lastCopyMessage = '';
+	private lastFinishedRound = -1;
 
 	readonly humanCount = computed(() => this.view()?.players.filter((player) => !player.isBot).length ?? 0);
 	readonly isCreator = computed(() => this.view()?.self.isCreator ?? false);
@@ -85,6 +114,37 @@ export class MultiplayerComponent {
 		return view ? view.players.filter((player) => player.seat !== view.self.seat) : [];
 	});
 
+	readonly selfScore = computed(() => {
+		const view = this.view();
+		if (!view) {
+			return 0;
+		}
+		return view.players.find((player) => player.seat === view.self.seat)?.score ?? 0;
+	});
+
+	readonly displayedHand = computed(() => {
+		const hand = this.view()?.hand ?? [];
+		return this.isHandSorted() ? sortHand(hand) : hand;
+	});
+
+	readonly handPointValue = computed(() => handPoints(this.view()?.hand ?? []));
+
+	readonly scoreboard = computed<readonly ScoreRow[]>(() => {
+		const view = this.view();
+		if (!view) {
+			return [];
+		}
+		const roundScore = view.roundScore;
+		return view.players.map((player) => ({
+			id: player.seat,
+			name: player.name,
+			score: player.score ?? 0,
+			isSelf: player.seat === view.self.seat,
+			isWinner: view.winner === player.seat,
+			roundDelta: roundScore && roundScore.winner === player.seat ? roundScore.points : 0
+		}));
+	});
+
 	readonly playableIds = computed(() => {
 		const view = this.view();
 		return view ? new Set(viewPlayableCards(view).map((card) => card.id)) : new Set<string>();
@@ -98,6 +158,19 @@ export class MultiplayerComponent {
 	readonly mustTakePenalty = computed(() => {
 		const view = this.view();
 		return view !== null && viewMustTakePenalty(view);
+	});
+
+	readonly deckInteractive = computed(() => this.canDraw() || this.mustTakePenalty());
+
+	readonly deckAriaLabel = computed(() => {
+		const view = this.view();
+		if (this.mustTakePenalty() && view) {
+			return `Strafe aufnehmen: ${view.pendingDraw} Karten ziehen`;
+		}
+		if (this.canDraw()) {
+			return 'Karte vom Nachziehstapel ziehen';
+		}
+		return `Nachziehstapel (${view?.deckCount ?? 0} Karten)`;
 	});
 
 	readonly canEndTurn = computed(() => {
@@ -136,8 +209,48 @@ export class MultiplayerComponent {
 	});
 
 	constructor() {
+		const invite = this.mp.inviteCode?.();
+		if (invite && !this.view()) {
+			this.joinCode.set(invite);
+			this.mode.set('join');
+		}
+		this.mp.warmUp?.();
+
+		effect(() => {
+			const view = this.view();
+			if (!view) {
+				this.lastFinishedRound = -1;
+				return;
+			}
+			if (view.status === 'finished' && view.roundNumber !== this.lastFinishedRound) {
+				this.lastFinishedRound = view.roundNumber;
+				if (view.winner === view.self.seat) {
+					this.sound.win();
+				} else {
+					this.sound.lose();
+				}
+			}
+		});
+
 		const timer = setInterval(() => this.now.set(Date.now()), 250);
-		inject(DestroyRef).onDestroy(() => clearInterval(timer));
+		inject(DestroyRef).onDestroy(() => {
+			clearInterval(timer);
+			if (this.copyTimer !== null) {
+				clearTimeout(this.copyTimer);
+			}
+		});
+	}
+
+	@HostListener('document:keydown.escape')
+	handleEscape(): void {
+		const view = this.view();
+		if (view && view.pendingWildCardId !== null && this.isMyTurn()) {
+			this.cancelWild();
+			return;
+		}
+		if (this.confirmingLeave()) {
+			this.confirmingLeave.set(false);
+		}
 	}
 
 	showCreate(): void {
@@ -150,15 +263,28 @@ export class MultiplayerComponent {
 		this.mp.error.set(null);
 	}
 
-	async createRoom(): Promise<void> {
+	closeMenu(): void {
+		this.mp.clearInviteCode?.();
+		this.back.emit();
+	}
+
+	async createRoom(event?: Event): Promise<void> {
+		event?.preventDefault();
 		const name = this.name().trim();
+		if (!name || this.busy()) {
+			return;
+		}
 		saveName(name);
 		await this.mp.createRoom(name, this.totalPlayers(), this.difficulty());
 	}
 
-	async joinRoom(): Promise<void> {
+	async joinRoom(event?: Event): Promise<void> {
+		event?.preventDefault();
 		const name = this.name().trim();
-		const code = this.joinCode().trim().toUpperCase();
+		const code = this.joinCode().replace(/\s+/g, '').toUpperCase();
+		if (!name || code.length !== 5 || this.busy()) {
+			return;
+		}
 		saveName(name);
 		await this.mp.joinRoom(code, name);
 	}
@@ -167,26 +293,56 @@ export class MultiplayerComponent {
 		await this.mp.startRoom();
 	}
 
+	async rematchRoom(): Promise<void> {
+		await this.mp.rematchRoom?.();
+	}
+
 	async leaveLobby(): Promise<void> {
 		await this.mp.leaveLobby();
 		this.mode.set('menu');
 	}
 
 	leaveToMenu(): void {
+		this.confirmingLeave.set(false);
 		this.mp.leaveLocal();
 		this.mode.set('menu');
 		this.back.emit();
 	}
 
+	toggleSortHand(): void {
+		this.game.toggleSortHand?.();
+	}
+
+	toggleMute(): void {
+		this.sound.toggleMute();
+	}
+
 	play(card: Card): void {
+		if (card.color !== 'wild') {
+			this.sound.playCard();
+		}
 		void this.mp.send({ type: 'play', cardId: card.id });
 	}
 
 	chooseColor(color: (typeof COLORS)[number]): void {
+		this.sound.playCard();
 		void this.mp.send({ type: 'color', color });
 	}
 
+	cancelWild(): void {
+		void this.mp.send({ type: 'cancel-wild' });
+	}
+
+	clickDeck(): void {
+		if (this.mustTakePenalty()) {
+			this.takePenalty();
+		} else if (this.canDraw()) {
+			this.draw();
+		}
+	}
+
 	draw(): void {
+		this.sound.drawCard();
 		void this.mp.send({ type: 'draw' });
 	}
 
@@ -195,25 +351,57 @@ export class MultiplayerComponent {
 	}
 
 	takePenalty(): void {
+		this.sound.penalty();
 		void this.mp.send({ type: 'take-penalty' });
 	}
 
 	callTres(): void {
+		this.sound.tres();
 		void this.mp.send({ type: 'call-tres' });
 	}
 
 	async copyCode(): Promise<void> {
 		const code = this.view()?.code;
-		if (!code || !globalThis.navigator?.clipboard) {
+		if (!code) {
 			return;
 		}
-		try {
-			await globalThis.navigator.clipboard.writeText(code);
-			this.copied.set(true);
-			setTimeout(() => this.copied.set(false), 1500);
-		} catch {
-			// Kopieren nicht möglich; Code bleibt sichtbar.
+		await this.copyText(code, 'code', 'Raumcode kopiert');
+	}
+
+	async copyInviteLink(): Promise<void> {
+		const code = this.view()?.code;
+		if (!code || !globalThis.location) {
+			return;
 		}
+		const url = new URL(globalThis.location.href);
+		url.searchParams.set('room', code);
+		await this.copyText(url.toString(), 'link', 'Einladungslink kopiert');
+	}
+
+	private async copyText(text: string, kind: 'code' | 'link', successText: string): Promise<void> {
+		if (this.copyTimer !== null) {
+			clearTimeout(this.copyTimer);
+			this.copyTimer = null;
+		}
+		let message = successText;
+		try {
+			await globalThis.navigator.clipboard.writeText(text);
+			this.copiedKind.set(kind);
+		} catch {
+			this.copiedKind.set(null);
+			message = 'Kopieren nicht möglich';
+		}
+		// Wiederholte Meldungen leicht variieren, damit VoiceOver sie erneut vorliest.
+		if (message === this.lastCopyMessage) {
+			message += '\u00A0';
+		}
+		this.lastCopyMessage = message;
+		this.copyFeedback.set(message);
+		this.copyTimer = setTimeout(() => {
+			this.copiedKind.set(null);
+			this.copyFeedback.set('');
+			this.copyTimer = null;
+		}, 2000);
 	}
 
 	isPlayableId(cardId: string): boolean {
@@ -222,7 +410,13 @@ export class MultiplayerComponent {
 
 	cardAria(card: Card): string {
 		const description = cardDescription(card);
-		return description ? `${cardLabel(card)}. ${description}` : cardLabel(card);
+		const pts = cardPoints(card);
+		const label = `${cardLabel(card)} (${pts} ${pts === 1 ? 'Punkt' : 'Punkte'})`;
+		return description ? `${label}. ${description}` : label;
+	}
+
+	cardTooltip(card: Card): string {
+		return cardDescription(card);
 	}
 
 	playerLabel(player: PublicPlayer): string {

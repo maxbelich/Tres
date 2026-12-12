@@ -3,7 +3,10 @@ import { Card, CardColor } from '../shared/game/cards';
 import { BotDifficulty, chooseBotCard, chooseBotColor } from '../shared/game/bot';
 import {
 	GameState,
+	RoundScore,
+	calculateRoundScore,
 	callTres,
+	cancelWildChoice,
 	chooseWildColor,
 	closeTresWindow,
 	createGame,
@@ -18,6 +21,7 @@ export interface Seat {
 	index: number;
 	name: string;
 	token: string | null;
+	score: number;
 	isBot: boolean;
 	connected: boolean;
 	lastSeen: number;
@@ -29,6 +33,8 @@ interface Room {
 	totalPlayers: number;
 	difficulty: BotDifficulty;
 	status: RoomStatus;
+	roundNumber: number;
+	roundScore: RoundScore | null;
 	createdAt: number;
 	lastActivity: number;
 	seats: Seat[];
@@ -111,6 +117,7 @@ export class RoomRegistry {
 			index: 0,
 			name: displayName,
 			token: this.newToken(),
+			score: 0,
 			isBot: false,
 			connected: true,
 			lastSeen: Date.now()
@@ -121,6 +128,8 @@ export class RoomRegistry {
 			totalPlayers,
 			difficulty,
 			status: 'lobby',
+			roundNumber: 0,
+			roundScore: null,
 			createdAt: Date.now(),
 			lastActivity: Date.now(),
 			seats: [seat],
@@ -151,6 +160,7 @@ export class RoomRegistry {
 			index: room.seats.length,
 			name: name.trim(),
 			token: this.newToken(),
+			score: 0,
 			isBot: false,
 			connected: true,
 			lastSeen: Date.now()
@@ -184,16 +194,38 @@ export class RoomRegistry {
 				index: room.seats.length,
 				name: botName,
 				token: null,
+				score: 0,
 				isBot: true,
 				connected: true,
 				lastSeen: Date.now()
 			});
 		}
 
+		this.startNewRound(room);
+		return this.view(code, token);
+	}
+
+	rematch(code: string, token: string): RoomView {
+		const room = this.requireRoom(code);
+		const seat = this.requireSeat(room, token);
+		if (room.status !== 'finished') {
+			throw new HttpError(409, 'not_finished', 'Die aktuelle Runde ist noch nicht vorbei.');
+		}
+		if (seat.index !== room.creatorIndex) {
+			throw new HttpError(403, 'not_creator', 'Nur die erstellende Person kann eine neue Runde starten.');
+		}
+		this.startNewRound(room);
+		return this.view(code, token);
+	}
+
+	private startNewRound(room: Room): void {
+		this.clearTimers(room);
 		const game = createGame(
 			room.seats.map((entry) => entry.name),
 			Math.random
 		);
+		room.roundNumber += 1;
+		room.roundScore = null;
 		room.game = {
 			...game,
 			players: game.players.map((player, index) => ({
@@ -202,8 +234,8 @@ export class RoomRegistry {
 			}))
 		};
 		room.status = 'playing';
+		room.lastActivity = Date.now();
 		this.afterStateChange(room);
-		return this.view(code, token);
 	}
 
 	view(code: string, token: string): RoomView {
@@ -262,6 +294,9 @@ export class RoomRegistry {
 			case 'color':
 				game = chooseWildColor(game, seat.index, action.color);
 				break;
+			case 'cancel-wild':
+				game = cancelWildChoice(game);
+				break;
 			case 'draw':
 				game = drawCard(game, seat.index);
 				break;
@@ -311,6 +346,16 @@ export class RoomRegistry {
 		}
 
 		if (game.winner !== null) {
+			if (room.status !== 'finished') {
+				const score = calculateRoundScore(game);
+				room.roundScore = score;
+				if (score) {
+					const winningSeat = room.seats[score.winner];
+					if (winningSeat) {
+						winningSeat.score += score.points;
+					}
+				}
+			}
 			room.status = 'finished';
 			this.clearTimers(room);
 			return;
@@ -449,11 +494,13 @@ export class RoomRegistry {
 				status: room.status,
 				difficulty: room.difficulty,
 				totalPlayers: room.totalPlayers,
+				roundNumber: room.roundNumber,
 				self: { seat: seat.index, name: seat.name, isCreator: seat.index === room.creatorIndex },
 				players: room.seats.map((entry) => ({
 					seat: entry.index,
 					name: entry.name,
 					cardCount: 0,
+					score: entry.score,
 					isBot: entry.isBot,
 					connected: entry.connected,
 					isCurrent: false,
@@ -471,7 +518,9 @@ export class RoomRegistry {
 				tresWindow: false,
 				tresDeadline: null,
 				winner: null,
-				lastTresCaller: null
+				lastTresCaller: null,
+				lastAction: null,
+				roundScore: null
 			};
 		}
 
@@ -480,11 +529,13 @@ export class RoomRegistry {
 			status: room.status,
 			difficulty: room.difficulty,
 			totalPlayers: room.totalPlayers,
+			roundNumber: room.roundNumber,
 			self: { seat: seat.index, name: seat.name, isCreator: seat.index === room.creatorIndex },
 			players: room.seats.map((entry) => ({
 				seat: entry.index,
 				name: entry.name,
 				cardCount: game.players[entry.index]?.hand.length ?? 0,
+				score: entry.score,
 				isBot: entry.isBot,
 				connected: entry.connected,
 				isCurrent: game.currentPlayer === entry.index,
@@ -502,7 +553,9 @@ export class RoomRegistry {
 			tresWindow: game.tresWindowPlayer === seat.index,
 			tresDeadline: room.tresDeadline,
 			winner: game.winner,
-			lastTresCaller: game.lastTresCaller
+			lastTresCaller: game.lastTresCaller,
+			lastAction: game.lastAction ?? null,
+			roundScore: room.status === 'finished' ? room.roundScore : null
 		};
 	}
 

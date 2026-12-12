@@ -5,6 +5,8 @@ export interface RoundResult {
 	readonly botCount: number;
 	readonly difficulty: BotDifficulty;
 	readonly won: boolean;
+	/** Punkte, die du in dieser Runde erzielt hast (bei Niederlage 0). */
+	readonly points?: number;
 }
 
 export interface StatsData {
@@ -23,6 +25,9 @@ export interface StatsSummary {
 	readonly wins: number;
 	readonly losses: number;
 	readonly winRate: number;
+	readonly totalPoints: number;
+	readonly bestRoundPoints: number;
+	readonly averageWinPoints: number;
 	readonly currentStreak: number;
 	readonly bestStreak: number;
 	readonly byDifficulty: Record<BotDifficulty, DifficultyStats>;
@@ -66,6 +71,12 @@ export function summarize(rounds: readonly RoundResult[]): StatsSummary {
 	const games = rounds.length;
 	const wins = rounds.filter((round) => round.won).length;
 	const losses = games - wins;
+	const totalPoints = rounds.reduce((sum, round) => sum + (round.won ? (round.points ?? 0) : 0), 0);
+	const bestRoundPoints = rounds.reduce(
+		(best, round) => Math.max(best, round.won ? (round.points ?? 0) : 0),
+		0
+	);
+	const averageWinPoints = wins === 0 ? 0 : Math.round(totalPoints / wins);
 
 	let currentStreak = 0;
 	for (const round of rounds) {
@@ -98,6 +109,9 @@ export function summarize(rounds: readonly RoundResult[]): StatsSummary {
 		wins,
 		losses,
 		winRate: games === 0 ? 0 : wins / games,
+		totalPoints,
+		bestRoundPoints,
+		averageWinPoints,
 		currentStreak,
 		bestStreak,
 		byDifficulty,
@@ -201,6 +215,9 @@ function isRoundResult(value: unknown): value is RoundResult {
 		return false;
 	}
 	const record = value as Record<string, unknown>;
+	const points = record['points'];
+	const validPoints =
+		points === undefined || (typeof points === 'number' && Number.isFinite(points) && points >= 0);
 	return (
 		typeof record['playedAt'] === 'string' &&
 		typeof record['botCount'] === 'number' &&
@@ -209,7 +226,8 @@ function isRoundResult(value: unknown): value is RoundResult {
 		record['botCount'] <= 3 &&
 		typeof record['difficulty'] === 'string' &&
 		(BOT_DIFFICULTIES as readonly string[]).includes(record['difficulty']) &&
-		typeof record['won'] === 'boolean'
+		typeof record['won'] === 'boolean' &&
+		validPoints
 	);
 }
 

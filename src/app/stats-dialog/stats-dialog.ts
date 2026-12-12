@@ -1,7 +1,17 @@
-import { Component, inject, output, signal } from '@angular/core';
+import {
+	Component,
+	DestroyRef,
+	ElementRef,
+	afterNextRender,
+	inject,
+	output,
+	signal,
+	viewChild
+} from '@angular/core';
 import { BOT_DIFFICULTIES, BotDifficulty, DIFFICULTY_NAMES } from '../../../shared/game/bot';
 import { DifficultyStats, RoundResult, statsFor } from '../game/stats';
 import { StatsService } from '../game/stats.service';
+import { openNativeModal } from '../shared/native-dialog';
 
 @Component({
 	selector: 'app-stats-dialog',
@@ -10,12 +20,33 @@ import { StatsService } from '../game/stats.service';
 })
 export class StatsDialogComponent {
 	private readonly stats = inject(StatsService);
+	private readonly dialogRef = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+	private readonly destroyRef = inject(DestroyRef);
 
 	readonly summary = this.stats.summary;
 	readonly difficulties: readonly BotDifficulty[] = BOT_DIFFICULTIES;
 	readonly difficultyNames = DIFFICULTY_NAMES;
 	readonly confirmingReset = signal(false);
 	readonly close = output<void>();
+
+	constructor() {
+		afterNextRender(() => {
+			const dialog = this.dialogRef().nativeElement;
+			const cleanup = openNativeModal(dialog, { lightDismiss: true });
+			this.destroyRef.onDestroy(() => {
+				cleanup();
+				if (dialog.open) {
+					dialog.close();
+				}
+			});
+		});
+	}
+
+	onNativeClose(): void {
+		const dialog = this.dialogRef().nativeElement;
+		dialog.returnValue = '';
+		this.close.emit();
+	}
 
 	percent(rate: number): string {
 		return `${Math.round(rate * 100)} %`;
@@ -49,7 +80,8 @@ export class StatsDialogComponent {
 	resultLabel(round: RoundResult): string {
 		const result = round.won ? 'Sieg' : 'Niederlage';
 		const bots = round.botCount === 1 ? '1 Bot' : `${round.botCount} Bots`;
-		return `${result} · ${bots} · ${DIFFICULTY_NAMES[round.difficulty]}`;
+		const pts = round.won && round.points ? ` · +${round.points} Pkt.` : '';
+		return `${result}${pts} · ${bots} · ${DIFFICULTY_NAMES[round.difficulty]}`;
 	}
 
 	confirmReset(): void {

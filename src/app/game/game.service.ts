@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Card, CardColor } from '../../../shared/game/cards';
 import { BotDifficulty, chooseBotCard, chooseBotColor } from '../../../shared/game/bot';
 import {
+	calculateRoundScore,
 	callTres,
 	cancelWildChoice,
 	chooseWildColor,
@@ -11,6 +12,7 @@ import {
 	endTurn,
 	GameState,
 	playCard,
+	RoundScore,
 	takePenalty
 } from '../../../shared/game/game-logic';
 import {
@@ -21,19 +23,43 @@ import {
 	saveSettings
 } from './stats';
 import { StatsService } from './stats.service';
+import { SoundService } from './sound.service';
+
+export interface ScoreboardEntry {
+	readonly id: number;
+	readonly name: string;
+	readonly isHuman: boolean;
+	readonly score: number;
+}
 
 const BOT_THINK_TIME_MS = 900;
-const TRES_WINDOW_MS = 1500;
+const TRES_WINDOW_MS = 2500;
+const SORT_HAND_KEY = 'tres.sortHand';
+
+function readSortPreference(storage: Storage | null): boolean {
+	try {
+		const raw = storage?.getItem(SORT_HAND_KEY);
+		return raw === null || raw === undefined ? true : raw === '1';
+	} catch {
+		return true;
+	}
+}
 
 @Injectable({ providedIn: 'root' })
 export class GameService {
 	private readonly stats = inject(StatsService);
+	private readonly sound = inject(SoundService);
 	private readonly storage = getBrowserStorage();
 	private readonly savedSettings: GameSettings = loadSettings(this.storage);
 
 	readonly botCount = signal(this.savedSettings.botCount);
 	readonly difficulty = signal<BotDifficulty>(this.savedSettings.difficulty);
 	readonly lastResult = signal<RoundResult | null>(null);
+	readonly lastRoundScore = signal<RoundScore | null>(null);
+	readonly roundNumber = signal(0);
+	readonly scores = signal<readonly number[]>([]);
+	readonly tresDeadline = signal<number | null>(null);
+	readonly sortHand = signal(readSortPreference(this.storage));
 
 	private readonly gameState = signal<GameState | null>(null);
 	private activeBotCount = this.savedSettings.botCount;
@@ -43,25 +69,50 @@ export class GameService {
 
 	readonly state = this.gameState.asReadonly();
 
+	/** Startet eine neue Serie (setzt den Match-Punktestand zurück). */
 	startGame(): void {
-		this.clearBotTimer();
-		this.clearTresTimer();
 		this.activeBotCount = this.botCount();
 		this.activeDifficulty = this.difficulty();
+		this.roundNumber.set(0);
+		this.scores.set(Array.from({ length: this.activeBotCount + 1 }, () => 0));
+		this.dealRound();
+	}
+
+	/** Startet die nächste Runde innerhalb der laufenden Serie (behält die Punkte). */
+	newRound(): void {
+		const expectedPlayers = this.activeBotCount + 1;
+		if (this.scores().length !== expectedPlayers) {
+			this.scores.set(Array.from({ length: expectedPlayers }, () => 0));
+		}
+		this.dealRound();
+	}
+
+	private dealRound(): void {
+		this.clearBotTimer();
+		this.clearTresTimer();
 		this.lastResult.set(null);
+		this.lastRoundScore.set(null);
+		this.roundNumber.update((n) => n + 1);
 		const names = ['Du', ...Array.from({ length: this.activeBotCount }, (_, index) => `Bot ${index + 1}`)];
 		this.applyState(createGame(names));
 		this.scheduleBotTurn();
 	}
 
-	newRound(): void {
-		this.startGame();
-	}
-
 	backToStart(): void {
 		this.clearBotTimer();
 		this.clearTresTimer();
+		this.tresDeadline.set(null);
 		this.gameState.set(null);
+	}
+
+	toggleSortHand(): void {
+		const next = !this.sortHand();
+		this.sortHand.set(next);
+		try {
+			this.storage?.setItem(SORT_HAND_KEY, next ? '1' : '0');
+		} catch {
+			// ignorieren
+		}
 	}
 
 	selectBotCount(count: number): void {
@@ -80,7 +131,11 @@ export class GameService {
 		if (!state) {
 			return;
 		}
-		this.applyState(playCard(state, 0, cardId));
+		const next = playCard(state, 0, cardId);
+		if (next !== state && next.pendingWildCardId === null) {
+			this.sound.playCard();
+		}
+		this.applyState(next);
 		this.scheduleBotTurn();
 		this.scheduleTresClose();
 	}
@@ -90,7 +145,11 @@ export class GameService {
 		if (!state) {
 			return;
 		}
-		this.applyState(chooseWildColor(state, 0, color));
+		const next = chooseWildColor(state, 0, color);
+		if (next !== state) {
+			this.sound.playCard();
+		}
+		this.applyState(next);
 		this.scheduleBotTurn();
 		this.scheduleTresClose();
 	}
@@ -109,7 +168,11 @@ export class GameService {
 			return;
 		}
 		this.clearTresTimer();
-		this.applyState(callTres(state, 0));
+		const next = callTres(state, 0);
+		if (next !== state) {
+			this.sound.tres();
+		}
+		this.applyState(next);
 		this.scheduleBotTurn();
 	}
 
@@ -118,7 +181,11 @@ export class GameService {
 		if (!state) {
 			return;
 		}
-		this.applyState(drawCard(state, 0));
+		const next = drawCard(state, 0);
+		if (next !== state) {
+			this.sound.drawCard();
+		}
+		this.applyState(next);
 		this.scheduleBotTurn();
 	}
 
@@ -136,7 +203,11 @@ export class GameService {
 		if (!state) {
 			return;
 		}
-		this.applyState(takePenalty(state, 0));
+		const next = takePenalty(state, 0);
+		if (next !== state) {
+			this.sound.penalty();
+		}
+		this.applyState(next);
 		this.scheduleBotTurn();
 	}
 
@@ -147,19 +218,45 @@ export class GameService {
 		});
 	}
 
-	/** Zentrale Zustandsänderung; erfasst genau einmal das Rundenergebnis. */
+	/** Zentrale Zustandsänderung; erfasst genau einmal das Rundenergebnis und die Punkte. */
 	private applyState(next: GameState): void {
 		const previous = this.gameState();
 		this.gameState.set(next);
+
+		if (next.tresWindowPlayer === 0 && previous?.tresWindowPlayer !== 0) {
+			this.tresDeadline.set(Date.now() + TRES_WINDOW_MS);
+		} else if (next.tresWindowPlayer !== 0) {
+			this.tresDeadline.set(null);
+		}
+
 		if (next.winner !== null && previous?.winner === null) {
 			const won = next.winner === 0;
-			this.stats.recordRound(this.activeBotCount, this.activeDifficulty, won);
+			const roundScore = calculateRoundScore(next);
+			this.lastRoundScore.set(roundScore);
+
+			if (roundScore) {
+				const currentScores =
+					this.scores().length === next.players.length
+						? [...this.scores()]
+						: Array.from({ length: next.players.length }, () => 0);
+				currentScores[roundScore.winner] = (currentScores[roundScore.winner] ?? 0) + roundScore.points;
+				this.scores.set(currentScores);
+			}
+
+			const earnedPoints = won && roundScore ? roundScore.points : 0;
+			this.stats.recordRound(this.activeBotCount, this.activeDifficulty, won, earnedPoints);
 			this.lastResult.set({
 				playedAt: new Date().toISOString(),
 				botCount: this.activeBotCount,
 				difficulty: this.activeDifficulty,
-				won
+				won,
+				points: earnedPoints
 			});
+			if (won) {
+				this.sound.win();
+			} else {
+				this.sound.lose();
+			}
 		}
 	}
 
@@ -252,16 +349,22 @@ export class GameService {
 
 		if (state.drawnCardId !== null) {
 			const drawn = player.hand.find((card) => card.id === state.drawnCardId);
+			if (drawn) {
+				this.sound.playCard();
+			}
 			this.applyState(
 				drawn ? this.playBotCard(state, playerIndex, drawn) : endTurn(state, playerIndex)
 			);
 		} else {
 			const card = chooseBotCard(state, playerIndex, this.activeDifficulty);
 			if (card) {
+				this.sound.playCard();
 				this.applyState(this.playBotCard(state, playerIndex, card));
 			} else if (state.pendingDraw > 0) {
+				this.sound.penalty();
 				this.applyState(takePenalty(state, playerIndex));
 			} else {
+				this.sound.drawCard();
 				this.applyState(drawCard(state, playerIndex));
 			}
 		}

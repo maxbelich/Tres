@@ -20,12 +20,13 @@ export class StatsService {
 	readonly rounds = computed(() => this.data().rounds);
 	readonly summary = computed(() => summarize(this.data().rounds));
 
-	recordRound(botCount: number, difficulty: BotDifficulty, won: boolean): void {
+	recordRound(botCount: number, difficulty: BotDifficulty, won: boolean, points = 0): void {
 		const round: RoundResult = {
 			playedAt: new Date().toISOString(),
 			botCount,
 			difficulty,
-			won
+			won,
+			points: won ? points : 0
 		};
 		const updated = addRound(this.data(), round);
 		this.data.set(updated);

@@ -1,4 +1,4 @@
-import { Card, CardColor, CardType, createDeck, shuffle } from './cards';
+import { Card, CardColor, CardType, COLOR_NAMES, cardLabel, createDeck, handPoints, shuffle } from './cards';
 
 export const HAND_SIZE = 7;
 
@@ -7,6 +7,21 @@ export interface Player {
 	readonly name: string;
 	readonly isHuman: boolean;
 	readonly hand: readonly Card[];
+}
+
+export interface OpponentHandScore {
+	readonly playerId: number;
+	readonly name: string;
+	readonly cardCount: number;
+	readonly points: number;
+	readonly cards: readonly Card[];
+}
+
+export interface RoundScore {
+	readonly winner: number;
+	readonly winnerName: string;
+	readonly points: number;
+	readonly breakdown: readonly OpponentHandScore[];
 }
 
 export type Direction = 1 | -1;
@@ -28,6 +43,8 @@ export interface GameState {
 	readonly tresWindowPlayer: number | null;
 	/** Person, die zuletzt „Tres!" gerufen hat (für die Anzeige). */
 	readonly lastTresCaller: number | null;
+	/** Kurze Beschreibung der letzten Spielaktion. */
+	readonly lastAction?: string | null;
 	readonly winner: number | null;
 }
 
@@ -84,7 +101,46 @@ export function createGame(names: readonly string[], random: () => number = Math
 		pendingWildCardId: null,
 		tresWindowPlayer: null,
 		lastTresCaller: null,
+		lastAction: null,
 		winner: null
+	};
+}
+
+/**
+ * Berechnet die Punktewertung einer beendeten Runde:
+ * Der Sieger erhält die Summe aller Kartenwerte auf den Händen der Gegner.
+ */
+export function calculateRoundScore(state: GameState): RoundScore | null {
+	if (state.winner === null) {
+		return null;
+	}
+	const winnerPlayer = state.players[state.winner];
+	if (!winnerPlayer) {
+		return null;
+	}
+
+	const breakdown: OpponentHandScore[] = [];
+	let points = 0;
+	for (const player of state.players) {
+		if (player.id === state.winner) {
+			continue;
+		}
+		const playerPoints = handPoints(player.hand);
+		points += playerPoints;
+		breakdown.push({
+			playerId: player.id,
+			name: player.name,
+			cardCount: player.hand.length,
+			points: playerPoints,
+			cards: player.hand
+		});
+	}
+
+	return {
+		winner: state.winner,
+		winnerName: winnerPlayer.name,
+		points,
+		breakdown
 	};
 }
 
@@ -177,6 +233,8 @@ export function playCard(
 	const pendingDraw = isDrawCard(card) ? state.pendingDraw + drawAmount(card) : state.pendingDraw;
 
 	const oneCardLeft = hand.length === 1;
+	const chosenColorLabel = isWild ? ` (${COLOR_NAMES[chosenColor!]})` : '';
+	const actionText = `${player.name} legt ${cardLabel(card)}${chosenColorLabel}.`;
 	const nextState: GameState = {
 		...state,
 		players,
@@ -186,7 +244,8 @@ export function playCard(
 		drawnCardId: null,
 		pendingWildCardId: null,
 		tresWindowPlayer: oneCardLeft && player.isHuman ? playerIndex : null,
-		lastTresCaller: oneCardLeft && !player.isHuman ? playerIndex : null
+		lastTresCaller: oneCardLeft && !player.isHuman ? playerIndex : null,
+		lastAction: actionText
 	};
 
 	if (hand.length === 0) {
@@ -230,7 +289,13 @@ export function callTres(state: GameState, playerIndex: number): GameState {
 	if (state.tresWindowPlayer !== playerIndex) {
 		return state;
 	}
-	return { ...state, tresWindowPlayer: null, lastTresCaller: playerIndex };
+	const player = state.players[playerIndex];
+	return {
+		...state,
+		tresWindowPlayer: null,
+		lastTresCaller: playerIndex,
+		lastAction: `${player.name} ruft „Tres!"`
+	};
 }
 
 /**
@@ -255,7 +320,8 @@ export function closeTresWindow(state: GameState): GameState {
 		players,
 		deck: taken.deck,
 		discard: taken.discard,
-		tresWindowPlayer: null
+		tresWindowPlayer: null,
+		lastAction: `${player.name} hat „Tres!" vergessen (+${taken.cards.length} Karten).`
 	};
 }
 
@@ -278,10 +344,17 @@ export function drawCard(state: GameState, playerIndex: number): GameState {
 		return state;
 	}
 
+	const player = state.players[playerIndex];
 	const taken = takeCards(state.deck, state.discard, 1);
 	if (taken.cards.length === 0) {
 		return advanceTurn(
-			{ ...state, deck: taken.deck, discard: taken.discard, lastTresCaller: null },
+			{
+				...state,
+				deck: taken.deck,
+				discard: taken.discard,
+				lastTresCaller: null,
+				lastAction: `${player.name} kann nicht ziehen (Stapel leer).`
+			},
 			1
 		);
 	}
@@ -294,7 +367,8 @@ export function drawCard(state: GameState, playerIndex: number): GameState {
 		players,
 		deck: taken.deck,
 		discard: taken.discard,
-		lastTresCaller: null
+		lastTresCaller: null,
+		lastAction: `${player.name} zieht eine Karte.`
 	};
 
 	if (isPlayable(drawn, top, state.activeColor, 0)) {
@@ -308,7 +382,8 @@ export function endTurn(state: GameState, playerIndex: number): GameState {
 	if (!canEndTurn(state, playerIndex)) {
 		return state;
 	}
-	return advanceTurn({ ...state, drawnCardId: null }, 1);
+	const player = state.players[playerIndex];
+	return advanceTurn({ ...state, drawnCardId: null, lastAction: `${player.name} beendet den Zug.` }, 1);
 }
 
 /** Nimmt die gesamte offene Strafe auf; danach ist der Zug vorbei. */
@@ -317,6 +392,7 @@ export function takePenalty(state: GameState, playerIndex: number): GameState {
 		return state;
 	}
 
+	const player = state.players[playerIndex];
 	const taken = takeCards(state.deck, state.discard, state.pendingDraw);
 	const players = addCardsToHand(state.players, playerIndex, taken.cards);
 	return advanceTurn(
@@ -327,7 +403,8 @@ export function takePenalty(state: GameState, playerIndex: number): GameState {
 			discard: taken.discard,
 			pendingDraw: 0,
 			drawnCardId: null,
-			lastTresCaller: null
+			lastTresCaller: null,
+			lastAction: `${player.name} nimmt ${taken.cards.length} Strafkarten auf.`
 		},
 		1
 	);

@@ -25,6 +25,88 @@ export const COLOR_SYMBOLS: Record<CardColor, string> = {
 	blue: '◆'
 };
 
+export const ACTION_CARD_POINTS = 20;
+export const WILD_CARD_POINTS = 50;
+
+/**
+ * Punktewert einer Karte:
+ * - Zahlenkarten 0–9: Kartenwert (1:1)
+ * - Sonderkarten (Aussetzen, Drehen, +2): 20 Punkte
+ * - Wild-Karten (Farbe wählen, +4): 50 Punkte
+ */
+export function cardPoints(card: Card): number {
+	switch (card.type) {
+		case 'number':
+			return card.value ?? 0;
+		case 'skip':
+		case 'reverse':
+		case 'draw-two':
+			return ACTION_CARD_POINTS;
+		case 'wild':
+		case 'wild-draw-four':
+			return WILD_CARD_POINTS;
+	}
+}
+
+/** Summiert die Punktewerte aller Karten auf einer Hand. */
+export function handPoints(hand: readonly Card[]): number {
+	let total = 0;
+	for (const card of hand) {
+		total += cardPoints(card);
+	}
+	return total;
+}
+
+const COLOR_SORT_ORDER: Record<CardFaceColor, number> = {
+	red: 0,
+	yellow: 1,
+	green: 2,
+	blue: 3,
+	wild: 4
+};
+
+const TYPE_SORT_ORDER: Record<CardType, number> = {
+	number: 0,
+	skip: 1,
+	reverse: 2,
+	'draw-two': 3,
+	wild: 4,
+	'wild-draw-four': 5
+};
+
+/** Sortiert Handkarten nach Farbe, Kartentyp und Zahlenwert (ohne das Original zu verändern). */
+export function sortHand(hand: readonly Card[]): Card[] {
+	return [...hand].sort((a, b) => {
+		const colorDiff = COLOR_SORT_ORDER[a.color] - COLOR_SORT_ORDER[b.color];
+		if (colorDiff !== 0) {
+			return colorDiff;
+		}
+		const typeDiff = TYPE_SORT_ORDER[a.type] - TYPE_SORT_ORDER[b.type];
+		if (typeDiff !== 0) {
+			return typeDiff;
+		}
+		return (a.value ?? 0) - (b.value ?? 0);
+	});
+}
+
+/** Kurze Kartenbezeichnung für kompakte Anzeigen (z. B. Punkte-Aufschlüsselung). */
+export function cardShortSymbol(card: Card): string {
+	switch (card.type) {
+		case 'number':
+			return String(card.value ?? 0);
+		case 'skip':
+			return '⊘';
+		case 'reverse':
+			return '⇄';
+		case 'draw-two':
+			return '+2';
+		case 'wild':
+			return '★';
+		case 'wild-draw-four':
+			return '+4';
+	}
+}
+
 /** Anzeigename einer Karte. */
 export function cardLabel(card: Card): string {
 	const color = card.color === 'wild' ? 'Wild' : COLOR_NAMES[card.color];

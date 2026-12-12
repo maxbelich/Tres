@@ -42,11 +42,17 @@ function setup(state: GameState | null) {
 		botCount: signal(2),
 		difficulty: signal<'easy' | 'normal' | 'strong'>('normal'),
 		lastResult: signal(null),
+		lastRoundScore: signal(null),
+		roundNumber: signal(1),
+		scores: signal<readonly number[]>([0, 0]),
+		tresDeadline: signal<number | null>(null),
+		sortHand: signal(true),
 		startGame: vi.fn(),
 		newRound: vi.fn(),
 		backToStart: vi.fn(),
 		selectBotCount: vi.fn(),
 		selectDifficulty: vi.fn(),
+		toggleSortHand: vi.fn(),
 		playHumanCard: vi.fn(),
 		chooseHumanColor: vi.fn(),
 		cancelHumanColorChoice: vi.fn(),
@@ -114,5 +120,28 @@ describe('App – Start', () => {
 		difficultyButtons[2].click();
 
 		expect(fake.selectDifficulty).toHaveBeenCalledWith('strong');
+	});
+
+	it('zeigt Handpunkte und erlaubt Ziehen per Klick auf den Nachziehstapel', () => {
+		const { fixture, fake } = setup(
+			baseState({
+				currentPlayer: 0,
+				players: [
+					{
+						id: 0,
+						name: 'Du',
+						isHuman: true,
+						hand: [card('blue-2', 'blue', 'number', 2), card('blue-skip', 'blue', 'skip')]
+					},
+					{ id: 1, name: 'Bot 1', isHuman: false, hand: [card('green-7', 'green', 'number', 7)] }
+				]
+			})
+		);
+
+		expect(fixture.nativeElement.textContent).toContain('22 Pkt.');
+		const deckButton = fixture.nativeElement.querySelector('button.deck') as HTMLButtonElement;
+		expect(deckButton.disabled).toBe(false);
+		deckButton.click();
+		expect(fake.drawHumanCard).toHaveBeenCalledTimes(1);
 	});
 });

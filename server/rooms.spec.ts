@@ -107,6 +107,91 @@ describe('RoomRegistry', () => {
 		expect(() => registry.createRoom('Max', 2, 'unbekannt' as never)).toThrow(HttpError);
 		expect(() => registry.createRoom('Max<script>', 2, 'normal')).toThrow(HttpError);
 	});
+
+	it('vergibt Punkte beim Rundensieg und behält sie beim Rematch bei', () => {
+		registry = new RoomRegistry(fastOptions);
+		const created = registry.createRoom('Max', 2, 'normal');
+		const joined = registry.join(created.code, 'Alex');
+		registry.start(created.code, created.token);
+
+		const tokens = [created.token, joined.token];
+		let view = registry.view(created.code, created.token);
+		let safety = 0;
+		while (view.status === 'playing' && safety < 2000) {
+			safety++;
+			for (const player of view.players) {
+				if (player.hasTresWindow) {
+					registry.act(created.code, tokens[player.seat], { type: 'call-tres' });
+				}
+			}
+			view = registry.view(created.code, created.token);
+			const activeToken = tokens[view.currentPlayer];
+			const activeView = registry.view(created.code, activeToken);
+			if (activeView.pendingDraw > 0) {
+				const stack = activeView.hand.find(
+					(c) =>
+						c.type === 'wild-draw-four' ||
+						(c.type === 'draw-two' && activeView.discardTop?.type !== 'wild-draw-four')
+				);
+				if (stack) {
+					registry.act(created.code, activeToken, {
+						type: 'play',
+						cardId: stack.id,
+						color: stack.color === 'wild' ? 'red' : undefined
+					});
+				} else {
+					registry.act(created.code, activeToken, { type: 'take-penalty' });
+				}
+			} else if (activeView.drawnCardId) {
+				const drawn = activeView.hand.find((c) => c.id === activeView.drawnCardId);
+				if (drawn) {
+					registry.act(created.code, activeToken, {
+						type: 'play',
+						cardId: drawn.id,
+						color: drawn.color === 'wild' ? 'red' : undefined
+					});
+				} else {
+					registry.act(created.code, activeToken, { type: 'end-turn' });
+				}
+			} else {
+				const top = activeView.discardTop!;
+				const match = activeView.hand.find(
+					(c) =>
+						c.color === 'wild' ||
+						c.color === activeView.activeColor ||
+						(c.type === 'number' && top.type === 'number' && c.value === top.value) ||
+						(c.type !== 'number' && c.type === top.type)
+				);
+				if (match) {
+					registry.act(created.code, activeToken, {
+						type: 'play',
+						cardId: match.id,
+						color: match.color === 'wild' ? 'red' : undefined
+					});
+				} else {
+					registry.act(created.code, activeToken, { type: 'draw' });
+				}
+			}
+			view = registry.view(created.code, created.token);
+		}
+
+		expect(view.status).toBe('finished');
+		expect(view.roundNumber).toBe(1);
+		expect(view.roundScore).not.toBeNull();
+		const roundPoints = view.roundScore!.points;
+		const winnerSeat = view.winner!;
+		expect(view.players[winnerSeat].score).toBe(roundPoints);
+
+		// Nicht-Ersteller darf kein Rematch starten
+		expect(() => registry!.rematch(created.code, joined.token)).toThrow(HttpError);
+
+		// Ersteller startet Runde 2; Punkte bleiben erhalten
+		const nextRound = registry.rematch(created.code, created.token);
+		expect(nextRound.status).toBe('playing');
+		expect(nextRound.roundNumber).toBe(2);
+		expect(nextRound.roundScore).toBeNull();
+		expect(nextRound.players[winnerSeat].score).toBe(roundPoints);
+	});
 });
 
 describe('HTTP API', () => {

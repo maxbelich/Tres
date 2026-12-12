@@ -72,7 +72,7 @@ async function handle(
 		return;
 	}
 
-	const actionMatch = path.match(/^\/api\/rooms\/([A-Za-z0-9]{5})\/(join|start|action|leave)$/);
+	const actionMatch = path.match(/^\/api\/rooms\/([A-Za-z0-9]{5})\/(join|start|rematch|action|leave)$/);
 	if (request.method === 'POST' && actionMatch) {
 		const code = actionMatch[1].toUpperCase();
 		const route = actionMatch[2];
@@ -89,6 +89,12 @@ async function handle(
 
 		if (route === 'start') {
 			const view = registry.start(code, token);
+			sendJson(response, 200, { view });
+			return;
+		}
+
+		if (route === 'rematch') {
+			const view = registry.rematch(code, token);
 			sendJson(response, 200, { view });
 			return;
 		}
@@ -224,6 +230,8 @@ function parseAction(value: unknown): PlayerAction {
 			}
 			return { type: 'color', color };
 		}
+		case 'cancel-wild':
+			return { type: 'cancel-wild' };
 		case 'draw':
 			return { type: 'draw' };
 		case 'end-turn':

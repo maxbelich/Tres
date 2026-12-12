@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Card, CardColor, CardFaceColor, CardType } from './cards';
+import { Card, CardColor, CardFaceColor, CardType, cardPoints, handPoints, sortHand } from './cards';
 import {
+	calculateRoundScore,
 	canDraw,
 	callTres,
 	chooseWildColor,
@@ -423,5 +424,71 @@ describe('Tres-Ruf', () => {
 
 		expect(closed.players[0].hand).toHaveLength(3);
 		expect(closed.tresWindowPlayer).toBeNull();
+	});
+});
+
+describe('Punktewertung & Sortierung', () => {
+	it('bewertet Zahlenkarten 1:1, Sonderkarten mit 20 und Wild-Karten mit 50 Punkten', () => {
+		expect(cardPoints(card('red-0', 'red', 'number', 0))).toBe(0);
+		expect(cardPoints(red5)).toBe(5);
+		expect(cardPoints(red9)).toBe(9);
+		expect(cardPoints(redSkip)).toBe(20);
+		expect(cardPoints(redReverse)).toBe(20);
+		expect(cardPoints(redDrawTwo)).toBe(20);
+		expect(cardPoints(wild)).toBe(50);
+		expect(cardPoints(redWildDrawFour)).toBe(50);
+	});
+
+	it('summiert eine Hand korrekt', () => {
+		expect(handPoints([red5, redSkip, redReverse, redDrawTwo, wild, redWildDrawFour])).toBe(
+			5 + 20 + 20 + 20 + 50 + 50
+		);
+	});
+
+	it('berechnet die Rundenpunkte für den Sieger aus allen Gegnerhänden', () => {
+		const state = makeState({
+			hands: [
+				[],
+				[red5, blueDrawTwo],
+				[green7, wild, redWildDrawFour]
+			],
+			discard: [red9],
+			winner: 0
+		});
+
+		const score = calculateRoundScore(state);
+
+		expect(score).not.toBeNull();
+		expect(score?.winner).toBe(0);
+		expect(score?.winnerName).toBe('Spieler 1');
+		expect(score?.points).toBe(25 + 107);
+		expect(score?.breakdown).toHaveLength(2);
+		expect(score?.breakdown[0].points).toBe(25);
+		expect(score?.breakdown[1].points).toBe(107);
+	});
+
+	it('liefert null, solange die Runde noch läuft', () => {
+		const state = makeState({
+			hands: [[red5], [green7]],
+			discard: [red9],
+			winner: null
+		});
+
+		expect(calculateRoundScore(state)).toBeNull();
+	});
+
+	it('sortiert Handkarten nach Farbe, Typ und Wert ohne das Original zu ändern', () => {
+		const unsorted = [wild, blue2, redSkip, red5, yellow3, redWildDrawFour];
+		const sorted = sortHand(unsorted);
+
+		expect(sorted.map((c) => c.id)).toEqual([
+			'red-5',
+			'red-skip',
+			'yellow-3',
+			'blue-2',
+			'wild',
+			'red-wdf'
+		]);
+		expect(unsorted[0].id).toBe('wild');
 	});
 });

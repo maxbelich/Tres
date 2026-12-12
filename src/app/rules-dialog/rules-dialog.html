@@ -1,70 +1,81 @@
-<div class="overlay" role="presentation" (click)="close.emit()">
-	<section
-		class="dialog"
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="rules-title"
-		(click)="$event.stopPropagation()"
-	>
-		<header class="dialog__header">
-			<h2 id="rules-title">Spielregeln</h2>
-			<button type="button" class="dialog__close" autofocus (click)="close.emit()">Schließen</button>
-		</header>
+<dialog
+	#dialog
+	class="dialog"
+	aria-labelledby="rules-title"
+	[attr.closedby]="'any'"
+	(close)="onNativeClose()"
+>
+	<header class="dialog__header">
+		<h1 id="rules-title">Spielregeln</h1>
+		<form method="dialog">
+			<button type="submit" class="dialog__close" autofocus>Schließen</button>
+		</form>
+	</header>
 
-		<div class="dialog__body">
-			<h3>Ziel</h3>
-			<p>Wer zuerst alle Handkarten abgelegt hat, gewinnt die Runde.</p>
+	<div class="dialog__body">
+		<h2>Ziel</h2>
+		<p>Wer zuerst alle Handkarten abgelegt hat, gewinnt die Runde und kassiert Punkte für die übrigen Handkarten der Gegner.</p>
 
-			<h3>Dein Zug</h3>
-			<p>
-				Lege eine Karte, die in <strong>Farbe</strong> oder <strong>Zahl bzw. Symbol</strong> zur
-				obersten Karte des Ablagestapels passt, oder eine Wild-Karte. Passt keine Karte, ziehst du
-				genau eine Karte. Passt die gezogene Karte, darfst du sie sofort legen, sonst endet dein Zug.
-			</p>
+		<h2>Punktewertung</h2>
+		<ul class="rules-list">
+			<li><strong>Zahlenkarten (0–9):</strong> zählen 1:1 ihren Kartenwert (z. B. eine 5 gibt 5 Punkte).</li>
+			<li><strong>Sonderkarten (⊘ Aussetzen, ⇄ Drehen, +2 Nachziehen):</strong> jeweils <strong>20 Punkte</strong>.</li>
+			<li><strong>Wild-Karten (★ Farbe wählen, +4 Farbe + 4):</strong> jeweils <strong>50 Punkte</strong>.</li>
+		</ul>
+		<p class="rules-note">
+			Am Rundenende erhält die siegende Person die Summe aller Kartenpunkte, die die anderen noch auf der Hand halten. Über mehrere Runden werden die Punkte aufaddiert.
+		</p>
 
-			<h3>Sonderkarten</h3>
-			<ul class="rules-list">
-				<li><strong>⊘ Aussetzen:</strong> Die nächste Person setzt aus.</li>
-				<li>
-					<strong>⇄ Drehen:</strong> Die Spielrichtung wechselt. Bei zwei Spielern setzt die nächste
-					Person aus.
-				</li>
-				<li><strong>+2 Nachziehen:</strong> Die nächste Person nimmt 2 Karten und setzt aus.</li>
-				<li><strong>★ Farbe wählen:</strong> Du wählst die neue aktuelle Farbe.</li>
-				<li>
-					<strong>+4 Farbe + 4:</strong> Du wählst die Farbe, die nächste Person nimmt 4 Karten und
-					setzt aus.
-				</li>
-			</ul>
+		<h2>Dein Zug</h2>
+		<p>
+			Lege eine Karte, die in <strong>Farbe</strong> oder <strong>Zahl bzw. Symbol</strong> zur
+			obersten Karte des Ablagestapels passt, oder eine Wild-Karte. Passt keine Karte, ziehst du
+			genau eine Karte (per Button oder Klick auf den Nachziehstapel). Passt die gezogene Karte,
+			darfst du sie sofort legen, sonst endet dein Zug.
+		</p>
 
-			<h3>Stapeln bei offener Strafe</h3>
-			<p>
-				Liegt eine offene Strafe vor, hast du genau zwei Möglichkeiten: eine Draw-Karte mit gleich
-				hoher oder höherer Strafe legen (farbunabhängig) oder die Strafe aufnehmen und aussetzen.
-				Die Strafen addieren sich. Draw Two auf Wild Draw Four ist nicht erlaubt.
-			</p>
+		<h2>Sonderkarten</h2>
+		<ul class="rules-list">
+			<li><strong>⊘ Aussetzen:</strong> Die nächste Person setzt aus.</li>
+			<li>
+				<strong>⇄ Drehen:</strong> Die Spielrichtung wechselt. Bei zwei Spielern setzt die nächste
+				Person aus.
+			</li>
+			<li><strong>+2 Nachziehen:</strong> Die nächste Person nimmt 2 Karten und setzt aus.</li>
+			<li><strong>★ Farbe wählen:</strong> Du wählst die neue aktuelle Farbe.</li>
+			<li>
+				<strong>+4 Farbe + 4:</strong> Du wählst die Farbe, die nächste Person nimmt 4 Karten und
+				setzt aus.
+			</li>
+		</ul>
 
-			<h3>„Tres!" rufen</h3>
-			<p>
-				Nach deiner vorletzten Karte erscheint der „Tres!"-Button. Rufst du nicht, bevor die nächste
-				Person ihren Zug beginnt, ziehst du 2 Strafkarten. Ändert sich deine Handkartenzahl vorher
-				durch eine Strafe, verfällt der Ruf. Bots rufen automatisch.
-			</p>
+		<h2>Stapeln bei offener Strafe</h2>
+		<p>
+			Liegt eine offene Strafe vor, hast du genau zwei Möglichkeiten: eine Draw-Karte mit gleich
+			hoher oder höherer Strafe legen (farbunabhängig) oder die Strafe aufnehmen und aussetzen.
+			Die Strafen addieren sich. +2 auf +4 ist nicht erlaubt.
+		</p>
 
-			<h3>Leerer Nachziehstapel</h3>
-			<p>
-				Der Ablagestapel wird ohne die oberste Karte neu gemischt und zum Nachziehstapel. Ist nichts
-				mehr vorhanden, endet der Zug ohne Ziehen.
-			</p>
+		<h2>„Tres!" rufen</h2>
+		<p>
+			Nach deiner vorletzten Karte erscheint der „Tres!"-Button. Rufst du nicht rechtzeitig, ziehst
+			du 2 Strafkarten. Ändert sich deine Handkartenzahl vorher durch eine Strafe, verfällt der Ruf.
+			Bots rufen automatisch.
+		</p>
 
-			<h3>Farben</h3>
-			<p>
-				Jede Farbe hat ein eigenes Symbol: <span class="rules-color rules-color--red">● Rot</span>,
-				<span class="rules-color rules-color--yellow">▲ Gelb</span>,
-				<span class="rules-color rules-color--green">■ Grün</span>,
-				<span class="rules-color rules-color--blue">◆ Blau</span>. So sind die Karten auch ohne
-				Farbwahrnehmung unterscheidbar.
-			</p>
-		</div>
-	</section>
-</div>
+		<h2>Leerer Nachziehstapel</h2>
+		<p>
+			Der Ablagestapel wird ohne die oberste Karte neu gemischt und zum Nachziehstapel. Ist nichts
+			mehr vorhanden, endet der Zug ohne Ziehen.
+		</p>
+
+		<h2>Farben</h2>
+		<p>
+			Jede Farbe hat ein eigenes Symbol: <span class="rules-color rules-color--red">● Rot</span>,
+			<span class="rules-color rules-color--yellow">▲ Gelb</span>,
+			<span class="rules-color rules-color--green">■ Grün</span>,
+			<span class="rules-color rules-color--blue">◆ Blau</span>. So sind die Karten auch ohne
+			Farbwahrnehmung unterscheidbar.
+		</p>
+	</div>
+</dialog>
