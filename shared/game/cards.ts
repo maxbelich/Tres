@@ -136,11 +136,11 @@ export function cardDescription(card: Card): string {
 		case 'reverse':
 			return 'Drehen: Die Spielrichtung wechselt. Bei zwei Spielern setzt die nächste Person aus.';
 		case 'draw-two':
-			return 'Nachziehen: Die nächste Person nimmt 2 Karten und setzt aus.';
+			return 'Nachziehen: Die nächste Person nimmt 2 Karten (darf danach noch legen).';
 		case 'wild':
 			return 'Farbe wählen: Du bestimmst die neue aktuelle Farbe.';
 		case 'wild-draw-four':
-			return 'Farbe + 4: Du wählst die Farbe, die nächste Person nimmt 4 Karten und setzt aus.';
+			return 'Farbe + 4: Du wählst die Farbe, die nächste Person nimmt 4 Karten (darf danach noch legen).';
 	}
 }
 

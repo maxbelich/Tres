@@ -386,7 +386,10 @@ export function endTurn(state: GameState, playerIndex: number): GameState {
 	return advanceTurn({ ...state, drawnCardId: null, lastAction: `${player.name} beendet den Zug.` }, 1);
 }
 
-/** Nimmt die gesamte offene Strafe auf; danach ist der Zug vorbei. */
+/**
+ * Nimmt die gesamte offene Strafe auf. Hat die Person danach eine passende Karte,
+ * bleibt sie am Zug und darf noch legen; sonst geht der Zug weiter.
+ */
 export function takePenalty(state: GameState, playerIndex: number): GameState {
 	if (!mustTakePenalty(state, playerIndex)) {
 		return state;
@@ -395,16 +398,25 @@ export function takePenalty(state: GameState, playerIndex: number): GameState {
 	const player = state.players[playerIndex];
 	const taken = takeCards(state.deck, state.discard, state.pendingDraw);
 	const players = addCardsToHand(state.players, playerIndex, taken.cards);
+	const afterPenalty: GameState = {
+		...state,
+		players,
+		deck: taken.deck,
+		discard: taken.discard,
+		pendingDraw: 0,
+		drawnCardId: null,
+		lastTresCaller: null,
+		lastAction: `${player.name} nimmt ${taken.cards.length} Strafkarten auf.`
+	};
+
+	if (playableCards(afterPenalty, playerIndex).length > 0) {
+		return afterPenalty;
+	}
+
 	return advanceTurn(
 		{
-			...state,
-			players,
-			deck: taken.deck,
-			discard: taken.discard,
-			pendingDraw: 0,
-			drawnCardId: null,
-			lastTresCaller: null,
-			lastAction: `${player.name} nimmt ${taken.cards.length} Strafkarten auf.`
+			...afterPenalty,
+			lastAction: `${player.name} nimmt ${taken.cards.length} Strafkarten auf (keine passende Karte).`
 		},
 		1
 	);

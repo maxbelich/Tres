@@ -314,7 +314,7 @@ describe('drawCard', () => {
 });
 
 describe('takePenalty', () => {
-	it('nimmt die gesamte offene Strafe auf und setzt danach aus', () => {
+	it('nimmt die gesamte offene Strafe auf und lässt die Person noch legen, wenn eine Karte passt', () => {
 		const state = makeState({
 			hands: [[red5], [blue2], [green7]],
 			discard: [redDrawTwo],
@@ -327,6 +327,28 @@ describe('takePenalty', () => {
 		const next = takePenalty(state, 1);
 
 		expect(next.players[1].hand).toHaveLength(5);
+		expect(next.pendingDraw).toBe(0);
+		expect(next.currentPlayer).toBe(1);
+		expect(playableCards(next, 1).length).toBeGreaterThan(0);
+
+		const played = playCard(next, 1, 'red-5');
+		expect(played.currentPlayer).toBe(2);
+		expect(played.players[1].hand).toHaveLength(4);
+	});
+
+	it('gibt den Zug weiter, wenn auch nach dem Aufnehmen der Strafe keine Karte passt', () => {
+		const state = makeState({
+			hands: [[red5], [blue2], [green7]],
+			discard: [redDrawTwo],
+			currentPlayer: 1,
+			pendingDraw: 2,
+			activeColor: 'red',
+			deck: [yellow3, green7]
+		});
+
+		const next = takePenalty(state, 1);
+
+		expect(next.players[1].hand).toHaveLength(3);
 		expect(next.pendingDraw).toBe(0);
 		expect(next.currentPlayer).toBe(2);
 	});
