@@ -4,6 +4,7 @@ import { BotDifficulty, chooseBotCard, chooseBotColor, chooseBotPair } from '../
 import {
 	GameState,
 	RoundScore,
+	TURN_TIMEOUT_MS,
 	calculateRoundScore,
 	callTres,
 	cancelWildChoice,
@@ -14,7 +15,8 @@ import {
 	endTurn,
 	playCard,
 	playPair,
-	takePenalty
+	takePenalty,
+	timeoutTurn
 } from '../shared/game/game-logic';
 import { PlayerAction, PublicPlayer, RoomStatus, RoomView } from '../shared/game/room-types';
 
@@ -42,13 +44,16 @@ interface Room {
 	game: GameState | null;
 	botTimer: ReturnType<typeof setTimeout> | null;
 	tresTimer: ReturnType<typeof setTimeout> | null;
+	turnTimer: ReturnType<typeof setTimeout> | null;
 	tresDeadline: number | null;
+	turnDeadline: number | null;
 	tresWindowOwner: number | null;
 }
 
 export interface RoomOptions {
 	botDelayMs: number;
 	tresWindowMs: number;
+	turnTimeoutMs: number;
 	disconnectAfterMs: number;
 	takeoverAfterMs: number;
 	roomTtlMs: number;
@@ -58,6 +63,7 @@ export interface RoomOptions {
 export const DEFAULT_ROOM_OPTIONS: RoomOptions = {
 	botDelayMs: 900,
 	tresWindowMs: 2000,
+	turnTimeoutMs: TURN_TIMEOUT_MS,
 	disconnectAfterMs: 5000,
 	takeoverAfterMs: 60000,
 	roomTtlMs: 30 * 60 * 1000,
@@ -137,7 +143,9 @@ export class RoomRegistry {
 			game: null,
 			botTimer: null,
 			tresTimer: null,
+			turnTimer: null,
 			tresDeadline: null,
+			turnDeadline: null,
 			tresWindowOwner: null
 		};
 		this.rooms.set(code, room);
@@ -236,7 +244,7 @@ export class RoomRegistry {
 		};
 		room.status = 'playing';
 		room.lastActivity = Date.now();
-		this.afterStateChange(room);
+		this.afterStateChange(room, true);
 	}
 
 	view(code: string, token: string): RoomView {
@@ -252,7 +260,7 @@ export class RoomRegistry {
 			seat.isBot = false;
 			room.game = this.withController(room.game, seat.index, true);
 			this.clearBotTimer(room);
-			this.afterStateChange(room);
+			this.afterStateChange(room, false);
 		}
 
 		return this.personalizedView(room, seat);
@@ -272,7 +280,7 @@ export class RoomRegistry {
 		let game = room.game;
 
 		if (action.type === 'call-tres') {
-			this.apply(room, callTres(game, seat.index));
+			this.apply(room, callTres(game, seat.index), false);
 			return this.personalizedView(room, seat);
 		}
 
@@ -280,8 +288,9 @@ export class RoomRegistry {
 			throw new HttpError(409, 'not_your_turn', 'Du bist nicht am Zug.');
 		}
 
-		// Ein offenes Tres-Fenster schließt, sobald jemand handelt.
-		if (game.tresWindowPlayer !== null) {
+		const previous = game;
+		// Ein offenes Tres-Fenster schließt, sobald jemand handelt (außer beim Abbrechen der Farbwahl).
+		if (game.tresWindowPlayer !== null && action.type !== 'cancel-wild') {
 			game = closeTresWindow(game);
 			this.clearTresTimer(room);
 			room.tresWindowOwner = null;
@@ -312,7 +321,11 @@ export class RoomRegistry {
 				break;
 		}
 
-		this.apply(room, game);
+		const shouldResetTimer =
+			game !== previous &&
+			action.type !== 'cancel-wild' &&
+			game.pendingWildCardId === null;
+		this.apply(room, game, shouldResetTimer);
 		return this.personalizedView(room, seat);
 	}
 
@@ -337,13 +350,13 @@ export class RoomRegistry {
 		return this.rooms.size;
 	}
 
-	private apply(room: Room, game: GameState): void {
+	private apply(room: Room, game: GameState, resetTurnTimer = true): void {
 		room.game = game;
 		room.lastActivity = Date.now();
-		this.afterStateChange(room);
+		this.afterStateChange(room, resetTurnTimer);
 	}
 
-	private afterStateChange(room: Room): void {
+	private afterStateChange(room: Room, resetTurnTimer = true): void {
 		const game = room.game;
 		if (!game) {
 			return;
@@ -375,6 +388,10 @@ export class RoomRegistry {
 			room.tresWindowOwner = null;
 			room.tresDeadline = null;
 			this.clearTresTimer(room);
+		}
+
+		if (resetTurnTimer || room.turnTimer === null) {
+			this.scheduleTurnTimeout(room);
 		}
 
 		this.clearBotTimer(room);
@@ -459,10 +476,29 @@ export class RoomRegistry {
 			room.tresDeadline = null;
 			room.tresWindowOwner = null;
 			if (room.game) {
-				this.apply(room, closeTresWindow(room.game));
+				this.apply(room, closeTresWindow(room.game), false);
 			}
 		}, this.options.tresWindowMs);
 		room.tresTimer.unref?.();
+	}
+
+	private scheduleTurnTimeout(room: Room): void {
+		this.clearTurnTimer(room);
+		if (room.status !== 'playing' || !room.game || room.game.winner !== null) {
+			room.turnDeadline = null;
+			return;
+		}
+		const duration = this.options.turnTimeoutMs;
+		room.turnDeadline = Date.now() + duration;
+		const expectedPlayer = room.game.currentPlayer;
+		room.turnTimer = setTimeout(() => {
+			room.turnTimer = null;
+			room.turnDeadline = null;
+			if (room.status === 'playing' && room.game && room.game.winner === null) {
+				this.apply(room, timeoutTurn(room.game, expectedPlayer), true);
+			}
+		}, duration);
+		room.turnTimer.unref?.();
 	}
 
 	private tick(): void {
@@ -489,7 +525,7 @@ export class RoomRegistry {
 					if (room.game.tresWindowPlayer === seat.index) {
 						room.game = callTres(room.game, seat.index);
 					}
-					this.afterStateChange(room);
+					this.afterStateChange(room, false);
 				}
 			}
 		}
@@ -526,6 +562,8 @@ export class RoomRegistry {
 				pendingWildCardId: null,
 				tresWindow: false,
 				tresDeadline: null,
+				turnDeadline: null,
+				serverTime: Date.now(),
 				winner: null,
 				lastTresCaller: null,
 				lastAction: null,
@@ -561,6 +599,8 @@ export class RoomRegistry {
 			pendingWildCardId: seat.index === game.currentPlayer ? game.pendingWildCardId : null,
 			tresWindow: game.tresWindowPlayer === seat.index,
 			tresDeadline: room.tresDeadline,
+			turnDeadline: room.status === 'playing' ? room.turnDeadline : null,
+			serverTime: Date.now(),
 			winner: game.winner,
 			lastTresCaller: game.lastTresCaller,
 			lastAction: game.lastAction ?? null,
@@ -636,10 +676,19 @@ export class RoomRegistry {
 		}
 	}
 
+	private clearTurnTimer(room: Room): void {
+		if (room.turnTimer !== null) {
+			clearTimeout(room.turnTimer);
+			room.turnTimer = null;
+		}
+	}
+
 	private clearTimers(room: Room): void {
 		this.clearBotTimer(room);
 		this.clearTresTimer(room);
+		this.clearTurnTimer(room);
 		room.tresDeadline = null;
+		room.turnDeadline = null;
 		room.tresWindowOwner = null;
 	}
 

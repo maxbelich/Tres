@@ -1,6 +1,7 @@
 import { Card, CardColor, CardType, COLOR_NAMES, cardLabel, createDeck, handPoints, shuffle } from './cards';
 
 export const HAND_SIZE = 7;
+export const TURN_TIMEOUT_MS = 10_000;
 
 export interface Player {
 	readonly id: number;
@@ -545,6 +546,42 @@ export function takePenalty(state: GameState, playerIndex: number): GameState {
 		{
 			...afterPenalty,
 			lastAction: `${player.name} nimmt ${taken.cards.length} Strafkarten auf (keine passende Karte).`
+		},
+		1
+	);
+}
+
+/**
+ * Zeitlimit (10 s) abgelaufen: zieht eine Strafkarte (plus ggf. offene Zugstrafe)
+ * und gibt den Zug an die nächste Person weiter.
+ */
+export function timeoutTurn(state: GameState, playerIndex: number): GameState {
+	if (state.winner !== null || state.currentPlayer !== playerIndex) {
+		return state;
+	}
+
+	let current = state;
+	if (current.tresWindowPlayer !== null) {
+		current = closeTresWindow(current);
+	}
+
+	const player = current.players[playerIndex];
+	const drawCount = current.pendingDraw > 0 ? current.pendingDraw + 1 : 1;
+	const taken = takeCards(current.deck, current.discard, drawCount);
+	const players = addCardsToHand(current.players, playerIndex, taken.cards);
+	const cardWord = taken.cards.length === 1 ? 'Strafkarte' : 'Strafkarten';
+
+	return advanceTurn(
+		{
+			...current,
+			players,
+			deck: taken.deck,
+			discard: taken.discard,
+			pendingDraw: 0,
+			drawnCardId: null,
+			pendingWildCardId: null,
+			lastTresCaller: null,
+			lastAction: `${player.name}: Zeit abgelaufen (+${taken.cards.length} ${cardWord}).`
 		},
 		1
 	);

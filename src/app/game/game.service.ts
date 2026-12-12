@@ -14,7 +14,9 @@ import {
 	playCard,
 	playPair,
 	RoundScore,
-	takePenalty
+	takePenalty,
+	timeoutTurn,
+	TURN_TIMEOUT_MS
 } from '../../../shared/game/game-logic';
 import {
 	GameSettings,
@@ -63,6 +65,7 @@ export class GameService {
 	readonly roundNumber = signal(0);
 	readonly scores = signal<readonly number[]>([]);
 	readonly tresDeadline = signal<number | null>(null);
+	readonly turnDeadline = signal<number | null>(null);
 	readonly tresStamp = signal<TresStampEvent | null>(null);
 	readonly sortHand = signal(readSortPreference(this.storage));
 
@@ -71,6 +74,7 @@ export class GameService {
 	private activeDifficulty: BotDifficulty = this.savedSettings.difficulty;
 	private botTimer: ReturnType<typeof setTimeout> | null = null;
 	private tresTimer: ReturnType<typeof setTimeout> | null = null;
+	private turnTimer: ReturnType<typeof setTimeout> | null = null;
 	private stampTimer: ReturnType<typeof setTimeout> | null = null;
 	private stampSeq = 0;
 	private justTriggeredTres = false;
@@ -100,22 +104,25 @@ export class GameService {
 	private dealRound(): void {
 		this.clearBotTimer();
 		this.clearTresTimer();
+		this.clearTurnTimer();
 		this.clearStampTimer();
 		this.tresStamp.set(null);
 		this.lastResult.set(null);
 		this.lastRoundScore.set(null);
 		this.roundNumber.update((n) => n + 1);
 		const names = ['Du', ...Array.from({ length: this.activeBotCount }, (_, index) => `Bot ${index + 1}`)];
-		this.applyState(createGame(names));
+		this.applyState(createGame(names), true);
 		this.scheduleBotTurn();
 	}
 
 	backToStart(): void {
 		this.clearBotTimer();
 		this.clearTresTimer();
+		this.clearTurnTimer();
 		this.clearStampTimer();
 		this.tresStamp.set(null);
 		this.tresDeadline.set(null);
+		this.turnDeadline.set(null);
 		this.gameState.set(null);
 	}
 
@@ -243,7 +250,7 @@ export class GameService {
 	}
 
 	/** Zentrale Zustandsänderung; erfasst genau einmal das Rundenergebnis und die Punkte. */
-	private applyState(next: GameState): void {
+	private applyState(next: GameState, forceTurnReset = false): void {
 		const previous = this.gameState();
 		this.justTriggeredTres = false;
 		this.gameState.set(next);
@@ -252,6 +259,22 @@ export class GameService {
 			this.tresDeadline.set(Date.now() + TRES_WINDOW_MS);
 		} else if (next.tresWindowPlayer !== 0) {
 			this.tresDeadline.set(null);
+		}
+
+		if (next.winner !== null) {
+			this.clearTurnTimer();
+			this.turnDeadline.set(null);
+		} else {
+			const turnAdvanced =
+				forceTurnReset ||
+				previous === null ||
+				next.currentPlayer !== previous.currentPlayer ||
+				next.discard.length !== previous.discard.length ||
+				(previous.pendingDraw > 0 && next.pendingDraw === 0) ||
+				(previous.drawnCardId === null && next.drawnCardId !== null);
+			if (turnAdvanced) {
+				this.scheduleTurnTimeout(next);
+			}
 		}
 
 		if (previous && next.winner === null) {
@@ -310,6 +333,33 @@ export class GameService {
 			clearTimeout(this.tresTimer);
 			this.tresTimer = null;
 		}
+	}
+
+	private clearTurnTimer(): void {
+		if (this.turnTimer !== null) {
+			clearTimeout(this.turnTimer);
+			this.turnTimer = null;
+		}
+	}
+
+	private scheduleTurnTimeout(state: GameState): void {
+		this.clearTurnTimer();
+		if (state.winner !== null) {
+			this.turnDeadline.set(null);
+			return;
+		}
+		this.turnDeadline.set(Date.now() + TURN_TIMEOUT_MS);
+		const expectedPlayer = state.currentPlayer;
+		this.turnTimer = setTimeout(() => {
+			this.turnTimer = null;
+			const current = this.gameState();
+			if (!current || current.winner !== null || current.currentPlayer !== expectedPlayer) {
+				return;
+			}
+			this.sound.penalty();
+			this.applyState(timeoutTurn(current, expectedPlayer), true);
+			this.scheduleBotTurn();
+		}, TURN_TIMEOUT_MS);
 	}
 
 	private clearStampTimer(): void {

@@ -78,6 +78,11 @@ export class SoundService {
 		this.tone(260, 0.065, 'sine', 0.11, 340);
 	}
 
+	/** Dezenter Tick in den letzten 3 Sekunden des Zug-Timers. */
+	timerTick(finalSecond = false): void {
+		this.tone(finalSecond ? 980 : 760, 0.045, 'sine', finalSecond ? 0.14 : 0.09);
+	}
+
 	penalty(): void {
 		this.tone(220, 0.13, 'sawtooth', 0.11, 155);
 		this.tone(175, 0.16, 'sawtooth', 0.1, 120, 0.11);

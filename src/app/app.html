@@ -313,14 +313,17 @@
 						<span class="tres-badge">TRES!</span>
 					}
 				</h2>
-				<button
-					type="button"
-					class="sort-toggle"
-					[attr.aria-pressed]="isHandSorted()"
-					(click)="toggleSortHand()"
-				>
-					{{ isHandSorted() ? 'Sortiert' : 'Unsortiert' }}
-				</button>
+				<div class="hand__controls">
+					<button
+						type="button"
+						class="sort-toggle"
+						[attr.aria-pressed]="isHandSorted()"
+						(click)="toggleSortHand()"
+					>
+						{{ isHandSorted() ? 'Sortiert' : 'Unsortiert' }}
+					</button>
+					<app-turn-timer [deadline]="turnDeadline()" [isMyTurn]="isHumanTurn()" />
+				</div>
 			</div>
 			<div class="hand__cards" [class.hand__cards--crowded]="isHandCrowded()">
 				@for (card of displayedHand(); track card.id) {

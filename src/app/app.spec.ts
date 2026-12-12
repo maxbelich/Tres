@@ -46,6 +46,7 @@ function setup(state: GameState | null) {
 		roundNumber: signal(1),
 		scores: signal<readonly number[]>([0, 0]),
 		tresDeadline: signal<number | null>(null),
+		turnDeadline: signal<number | null>(Date.now() + 10_000),
 		tresStamp: signal<{ id: number; playerName: string; isSelf: boolean } | null>(null),
 		sortHand: signal(true),
 		startGame: vi.fn(),
@@ -227,5 +228,13 @@ describe('App – Start', () => {
 		// Auch der Doppelzug-Button legt beide Karten ab
 		pairButton?.click();
 		expect(fake.playHumanPair).toHaveBeenCalledTimes(2);
+	});
+
+	it('zeigt den 10-Sekunden-Zugtimer rechts über den Handkarten an', () => {
+		const { fixture } = setup(baseState({ currentPlayer: 0 }));
+
+		const timer = fixture.nativeElement.querySelector('.hand__header [role="timer"]') as HTMLElement | null;
+		expect(timer).not.toBeNull();
+		expect(timer?.textContent).toContain('s');
 	});
 });

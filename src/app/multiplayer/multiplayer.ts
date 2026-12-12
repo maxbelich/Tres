@@ -14,6 +14,7 @@ import { RulesDialogComponent } from '../rules-dialog/rules-dialog';
 import { ColorDialogComponent } from '../color-dialog/color-dialog';
 import { DirectionIndicatorComponent } from '../direction-indicator/direction-indicator';
 import { TresStampComponent, TresStampEvent } from '../tres-stamp/tres-stamp';
+import { TurnTimerComponent } from '../turn-timer/turn-timer';
 import { RoundScoreComponent, ScoreRow } from '../round-score/round-score';
 import { GameService } from '../game/game.service';
 import { SoundService } from '../game/sound.service';
@@ -67,6 +68,7 @@ function saveName(name: string): void {
 		ColorDialogComponent,
 		DirectionIndicatorComponent,
 		TresStampComponent,
+		TurnTimerComponent,
 		RoundScoreComponent
 	],
 	templateUrl: './multiplayer.html',
@@ -215,6 +217,17 @@ export class MultiplayerComponent {
 	readonly tresSeconds = computed(() => {
 		const deadline = this.view()?.tresDeadline;
 		return deadline ? Math.max(0, Math.ceil((deadline - this.now()) / 1000)) : 0;
+	});
+
+	/** Lokaler Zeitstempel für das 10-s-Zuglimit (korrigiert um Server-/Client-Uhrdifferenz). */
+	readonly localTurnDeadline = computed<number | null>(() => {
+		const view = this.view();
+		const deadline = view?.turnDeadline;
+		if (!view || view.status !== 'playing' || deadline === null || deadline === undefined) {
+			return null;
+		}
+		const offset = view.serverTime !== undefined ? view.serverTime - Date.now() : 0;
+		return deadline - offset;
 	});
 
 	readonly winnerName = computed(() => {

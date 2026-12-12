@@ -16,6 +16,7 @@ import {
 	playableCards,
 	playablePairs,
 	takePenalty,
+	timeoutTurn,
 	topCard
 } from './game-logic';
 
@@ -568,5 +569,41 @@ describe('Doppelzug (2× identische Zahlenkarten)', () => {
 
 		expect(playPair(state, 0, ['red-5-a', 'green-5'])).toBe(state);
 		expect(playPair(state, 0, ['red-skip-a', 'red-skip-b'])).toBe(state);
+	});
+});
+
+describe('timeoutTurn (10-Sekunden-Zugtimer)', () => {
+	it('zieht 1 Strafkarte und gibt den Zug an die nächste Person weiter', () => {
+		const state = makeState({
+			hands: [[blue2], [green7]],
+			discard: [red5],
+			currentPlayer: 0,
+			deck: [yellow3, red9]
+		});
+
+		const next = timeoutTurn(state, 0);
+
+		expect(next.players[0].hand).toHaveLength(2);
+		expect(next.currentPlayer).toBe(1);
+		expect(next.lastAction).toContain('Zeit abgelaufen');
+	});
+
+	it('addiert eine offene Zugstrafe zur Zeitstrafkarte und bricht offene Farbwahl ab', () => {
+		const state = makeState({
+			hands: [[wild], [green7]],
+			discard: [redDrawTwo],
+			currentPlayer: 0,
+			pendingDraw: 2,
+			pendingWildCardId: 'wild',
+			activeColor: 'red',
+			deck: [yellow3, red9, blue2, red5]
+		});
+
+		const next = timeoutTurn(state, 0);
+
+		expect(next.players[0].hand).toHaveLength(4);
+		expect(next.pendingDraw).toBe(0);
+		expect(next.pendingWildCardId).toBeNull();
+		expect(next.currentPlayer).toBe(1);
 	});
 });

@@ -1,0 +1,84 @@
+:host {
+	display: inline-flex;
+	align-items: center;
+	flex: none;
+}
+
+.timer {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.32rem;
+	min-height: 1.85rem;
+	padding: 0 0.55rem 0 0.35rem;
+	border: 1px solid #355846;
+	border-radius: 999px;
+	background: var(--surface-deep);
+	color: var(--text-dim);
+	font-size: 0.78rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	transition:
+		border-color 150ms var(--ease-out),
+		color 150ms var(--ease-out),
+		background-color 150ms var(--ease-out);
+}
+
+.timer--mine {
+	border-color: rgb(240 201 135 / 0.6);
+	color: var(--gold);
+}
+
+.timer--urgent {
+	border-color: #ef4444;
+	background: rgb(220 38 38 / 0.22);
+	color: #ff8a80;
+	box-shadow: 0 0 12px rgb(239 68 68 / 0.35);
+	animation: timer-pulse 550ms ease-in-out infinite;
+}
+
+.timer__ring {
+	width: 1.15rem;
+	height: 1.15rem;
+	transform: rotate(-90deg);
+	flex: none;
+}
+
+.timer__track {
+	fill: none;
+	stroke: rgb(255 255 255 / 0.14);
+	stroke-width: 2.6;
+}
+
+.timer__progress {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.6;
+	stroke-linecap: round;
+	transition: stroke-dashoffset 100ms linear;
+}
+
+.timer__value {
+	min-width: 2.1ch;
+	text-align: right;
+	line-height: 1;
+}
+
+@keyframes timer-pulse {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	50% {
+		transform: scale(1.05);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.timer--urgent {
+		animation: none;
+	}
+
+	.timer__progress {
+		transition: none;
+	}
+}

@@ -192,6 +192,29 @@ describe('RoomRegistry', () => {
 		expect(nextRound.roundScore).toBeNull();
 		expect(nextRound.players[winnerSeat].score).toBe(roundPoints);
 	});
+
+	it('bestraft Zeitüberschreitung mit 1 Strafkarte und gibt den Zug weiter', async () => {
+		registry = new RoomRegistry({
+			...fastOptions,
+			disconnectAfterMs: 5000,
+			takeoverAfterMs: 5000,
+			turnTimeoutMs: 45
+		});
+		const created = registry.createRoom('Max', 2, 'normal');
+		registry.join(created.code, 'Alex');
+		const started = registry.start(created.code, created.token);
+
+		const initialSeat = started.currentPlayer;
+		const initialCards = started.players[initialSeat].cardCount;
+		expect(started.turnDeadline).not.toBeNull();
+
+		await wait(65);
+
+		const after = registry.view(created.code, created.token);
+		expect(after.currentPlayer).not.toBe(initialSeat);
+		expect(after.players[initialSeat].cardCount).toBe(initialCards + 1);
+		expect(after.lastAction).toContain('Zeit abgelaufen');
+	});
 });
 
 describe('HTTP API', () => {

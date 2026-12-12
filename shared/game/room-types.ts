@@ -49,6 +49,8 @@ export interface RoomView {
 	pendingWildCardId: string | null;
 	tresWindow: boolean;
 	tresDeadline: number | null;
+	turnDeadline?: number | null;
+	serverTime?: number;
 	winner: number | null;
 	lastTresCaller: number | null;
 	lastAction: string | null;

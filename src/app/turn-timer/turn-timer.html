@@ -1,0 +1,23 @@
+@if (deadline() !== null) {
+	<div
+		class="timer"
+		[class.timer--mine]="isMyTurn()"
+		[class.timer--urgent]="isUrgent()"
+		role="timer"
+		[attr.aria-label]="ariaLabel()"
+		[attr.title]="ariaLabel()"
+	>
+		<svg class="timer__ring" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+			<circle class="timer__track" cx="12" cy="12" r="9" />
+			<circle
+				class="timer__progress"
+				cx="12"
+				cy="12"
+				r="9"
+				[attr.stroke-dasharray]="circumference"
+				[attr.stroke-dashoffset]="dashOffset()"
+			/>
+		</svg>
+		<span class="timer__value">{{ seconds() }} s</span>
+	</div>
+}
