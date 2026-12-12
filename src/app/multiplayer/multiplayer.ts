@@ -12,6 +12,7 @@ import { CardComponent } from '../card/card';
 import { RulesDialogComponent } from '../rules-dialog/rules-dialog';
 import { ColorDialogComponent } from '../color-dialog/color-dialog';
 import { DirectionIndicatorComponent } from '../direction-indicator/direction-indicator';
+import { TresStampComponent, TresStampEvent } from '../tres-stamp/tres-stamp';
 import { RoundScoreComponent, ScoreRow } from '../round-score/round-score';
 import { GameService } from '../game/game.service';
 import { SoundService } from '../game/sound.service';
@@ -62,6 +63,7 @@ function saveName(name: string): void {
 		RulesDialogComponent,
 		ColorDialogComponent,
 		DirectionIndicatorComponent,
+		TresStampComponent,
 		RoundScoreComponent
 	],
 	templateUrl: './multiplayer.html',
@@ -98,13 +100,18 @@ export class MultiplayerComponent {
 	readonly confirmingLeave = signal(false);
 	readonly copyFeedback = signal('');
 	readonly copiedKind = signal<'code' | 'link' | null>(null);
+	readonly tresStamp = signal<TresStampEvent | null>(null);
 	readonly now = signal(Date.now());
 	readonly isHandSorted = this.game.sortHand ?? signal(true);
 	readonly muted = this.sound.muted;
 
 	private copyTimer: ReturnType<typeof setTimeout> | null = null;
+	private stampTimer: ReturnType<typeof setTimeout> | null = null;
+	private stampSeq = 0;
 	private lastCopyMessage = '';
 	private lastFinishedRound = -1;
+	private prevRoundKey: string | null = null;
+	private prevActiveTresSeats = new Set<number>();
 
 	readonly humanCount = computed(() => this.view()?.players.filter((player) => !player.isBot).length ?? 0);
 	readonly isCreator = computed(() => this.view()?.self.isCreator ?? false);
@@ -230,6 +237,9 @@ export class MultiplayerComponent {
 			const view = this.view();
 			if (!view) {
 				this.lastFinishedRound = -1;
+				this.prevRoundKey = null;
+				this.prevActiveTresSeats.clear();
+				this.tresStamp.set(null);
 				return;
 			}
 			if (view.status === 'finished' && view.roundNumber !== this.lastFinishedRound) {
@@ -240,6 +250,39 @@ export class MultiplayerComponent {
 					this.sound.lose();
 				}
 			}
+
+			if (view.status !== 'playing') {
+				this.prevRoundKey = null;
+				this.prevActiveTresSeats.clear();
+				return;
+			}
+
+			const roundKey = `${view.code}:${view.roundNumber}`;
+			const currentActive = new Set<number>();
+			for (const player of view.players) {
+				const isSelf = player.seat === view.self.seat;
+				const active = isSelf
+					? view.hand.length === 1 && !view.tresWindow
+					: player.cardCount === 1 && !player.hasTresWindow;
+				if (active) {
+					currentActive.add(player.seat);
+				}
+			}
+
+			if (this.prevRoundKey === roundKey) {
+				for (const seat of currentActive) {
+					if (!this.prevActiveTresSeats.has(seat)) {
+						const player = view.players.find((entry) => entry.seat === seat);
+						if (player) {
+							this.triggerTresStamp(player.name, seat === view.self.seat);
+							break;
+						}
+					}
+				}
+			}
+
+			this.prevRoundKey = roundKey;
+			this.prevActiveTresSeats = currentActive;
 		});
 
 		const timer = setInterval(() => this.now.set(Date.now()), 250);
@@ -247,6 +290,9 @@ export class MultiplayerComponent {
 			clearInterval(timer);
 			if (this.copyTimer !== null) {
 				clearTimeout(this.copyTimer);
+			}
+			if (this.stampTimer !== null) {
+				clearTimeout(this.stampTimer);
 			}
 		});
 	}
@@ -361,8 +407,20 @@ export class MultiplayerComponent {
 	}
 
 	callTres(): void {
-		this.sound.tres();
 		void this.mp.send({ type: 'call-tres' });
+	}
+
+	private triggerTresStamp(playerName: string, isSelf: boolean): void {
+		if (this.stampTimer !== null) {
+			clearTimeout(this.stampTimer);
+		}
+		this.sound.tresStamp();
+		this.stampSeq += 1;
+		this.tresStamp.set({ id: this.stampSeq, playerName, isSelf });
+		this.stampTimer = setTimeout(() => {
+			this.tresStamp.set(null);
+			this.stampTimer = null;
+		}, 1550);
 	}
 
 	async copyCode(): Promise<void> {

@@ -44,8 +44,18 @@ export class SoundService {
 	}
 
 	tres(): void {
-		this.tone(587.33, 0.09, 'triangle', 0.09, 587.33, 0);
-		this.tone(880, 0.16, 'triangle', 0.1, 880, 0.08);
+		this.tresStamp();
+	}
+
+	/** Markanter Stempel-Schlag + spannender Doppel-Ton für den aktiven Tres-Modus (1 Karte). */
+	tresStamp(): void {
+		// 1. Dumpfer Stempel-Aufprall auf dem Tisch
+		this.tone(165, 0.11, 'triangle', 0.16, 48, 0);
+		this.tone(95, 0.09, 'sine', 0.14, 42, 0.01);
+		// 2. Kurzer spannungsgeladener Doppel-Signalton
+		this.tone(587.33, 0.1, 'triangle', 0.1, 587.33, 0.04);
+		this.tone(880, 0.22, 'triangle', 0.11, 880, 0.13);
+		this.tone(1318.5, 0.18, 'sine', 0.045, 1318.5, 0.14);
 	}
 
 	win(): void {

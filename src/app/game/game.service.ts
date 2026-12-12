@@ -24,6 +24,7 @@ import {
 } from './stats';
 import { StatsService } from './stats.service';
 import { SoundService } from './sound.service';
+import { TresStampEvent } from '../tres-stamp/tres-stamp';
 
 export interface ScoreboardEntry {
 	readonly id: number;
@@ -59,6 +60,7 @@ export class GameService {
 	readonly roundNumber = signal(0);
 	readonly scores = signal<readonly number[]>([]);
 	readonly tresDeadline = signal<number | null>(null);
+	readonly tresStamp = signal<TresStampEvent | null>(null);
 	readonly sortHand = signal(readSortPreference(this.storage));
 
 	private readonly gameState = signal<GameState | null>(null);
@@ -66,6 +68,8 @@ export class GameService {
 	private activeDifficulty: BotDifficulty = this.savedSettings.difficulty;
 	private botTimer: ReturnType<typeof setTimeout> | null = null;
 	private tresTimer: ReturnType<typeof setTimeout> | null = null;
+	private stampTimer: ReturnType<typeof setTimeout> | null = null;
+	private stampSeq = 0;
 
 	readonly state = this.gameState.asReadonly();
 
@@ -90,6 +94,8 @@ export class GameService {
 	private dealRound(): void {
 		this.clearBotTimer();
 		this.clearTresTimer();
+		this.clearStampTimer();
+		this.tresStamp.set(null);
 		this.lastResult.set(null);
 		this.lastRoundScore.set(null);
 		this.roundNumber.update((n) => n + 1);
@@ -101,6 +107,8 @@ export class GameService {
 	backToStart(): void {
 		this.clearBotTimer();
 		this.clearTresTimer();
+		this.clearStampTimer();
+		this.tresStamp.set(null);
 		this.tresDeadline.set(null);
 		this.gameState.set(null);
 	}
@@ -168,11 +176,7 @@ export class GameService {
 			return;
 		}
 		this.clearTresTimer();
-		const next = callTres(state, 0);
-		if (next !== state) {
-			this.sound.tres();
-		}
-		this.applyState(next);
+		this.applyState(callTres(state, 0));
 		this.scheduleBotTurn();
 	}
 
@@ -229,6 +233,18 @@ export class GameService {
 			this.tresDeadline.set(null);
 		}
 
+		if (previous && next.winner === null) {
+			for (const player of next.players) {
+				const isNowActiveTres = player.hand.length === 1 && next.tresWindowPlayer !== player.id;
+				const prevPlayer = previous.players[player.id];
+				const wasActiveTres = prevPlayer?.hand.length === 1 && previous.tresWindowPlayer !== player.id;
+				if (isNowActiveTres && !wasActiveTres) {
+					this.triggerTresStamp(player.name, player.isHuman);
+					break;
+				}
+			}
+		}
+
 		if (next.winner !== null && previous?.winner === null) {
 			const won = next.winner === 0;
 			const roundScore = calculateRoundScore(next);
@@ -272,6 +288,24 @@ export class GameService {
 			clearTimeout(this.tresTimer);
 			this.tresTimer = null;
 		}
+	}
+
+	private clearStampTimer(): void {
+		if (this.stampTimer !== null) {
+			clearTimeout(this.stampTimer);
+			this.stampTimer = null;
+		}
+	}
+
+	private triggerTresStamp(playerName: string, isSelf: boolean): void {
+		this.clearStampTimer();
+		this.sound.tresStamp();
+		this.stampSeq += 1;
+		this.tresStamp.set({ id: this.stampSeq, playerName, isSelf });
+		this.stampTimer = setTimeout(() => {
+			this.tresStamp.set(null);
+			this.stampTimer = null;
+		}, 1550);
 	}
 
 	/**

@@ -4,6 +4,7 @@ import { RulesDialogComponent } from './rules-dialog/rules-dialog';
 import { StatsDialogComponent } from './stats-dialog/stats-dialog';
 import { ColorDialogComponent } from './color-dialog/color-dialog';
 import { DirectionIndicatorComponent } from './direction-indicator/direction-indicator';
+import { TresStampComponent, TresStampEvent } from './tres-stamp/tres-stamp';
 import { MultiplayerComponent } from './multiplayer/multiplayer';
 import { MultiplayerService } from './multiplayer/multiplayer.service';
 import { RoundScoreComponent, ScoreRow } from './round-score/round-score';
@@ -39,6 +40,7 @@ const CARD_BACK: Card = { id: 'back', color: 'wild', type: 'wild', value: null }
 		StatsDialogComponent,
 		ColorDialogComponent,
 		DirectionIndicatorComponent,
+		TresStampComponent,
 		MultiplayerComponent,
 		RoundScoreComponent
 	],
@@ -69,6 +71,7 @@ export class App {
 	readonly roundNumber = this.game.roundNumber ?? signal(1);
 	readonly scores = this.game.scores ?? signal<readonly number[]>([]);
 	readonly tresDeadline = this.game.tresDeadline ?? signal<number | null>(null);
+	readonly tresStamp = this.game.tresStamp ?? signal<TresStampEvent | null>(null);
 	readonly isHandSorted = this.game.sortHand ?? signal(true);
 	readonly muted = this.sound.muted;
 	readonly now = signal(Date.now());

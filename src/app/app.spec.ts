@@ -46,6 +46,7 @@ function setup(state: GameState | null) {
 		roundNumber: signal(1),
 		scores: signal<readonly number[]>([0, 0]),
 		tresDeadline: signal<number | null>(null),
+		tresStamp: signal<{ id: number; playerName: string; isSelf: boolean } | null>(null),
 		sortHand: signal(true),
 		startGame: vi.fn(),
 		newRound: vi.fn(),
@@ -178,5 +179,16 @@ describe('App – Start', () => {
 		const opponent = fixture.nativeElement.querySelector('.opponent--tres') as HTMLElement | null;
 		expect(opponent).not.toBeNull();
 		expect(opponent?.querySelector('.tres-badge')?.textContent?.trim()).toBe('TRES!');
+	});
+
+	it('zeigt den Stempel-Overlay, wenn ein Tres-Event ausgelöst wird', () => {
+		const { fixture, fake } = setup(baseState());
+		fake.tresStamp.set({ id: 1, playerName: 'Bot 1', isSelf: false });
+		fixture.detectChanges();
+
+		const stamp = fixture.nativeElement.querySelector('.stamp') as HTMLElement | null;
+		expect(stamp).not.toBeNull();
+		expect(stamp?.textContent).toContain('TRES!');
+		expect(stamp?.textContent).toContain('Bot 1');
 	});
 });

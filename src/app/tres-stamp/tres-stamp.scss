@@ -1,0 +1,105 @@
+:host {
+	display: contents;
+}
+
+.stamp-stage {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	display: grid;
+	place-items: center;
+	pointer-events: none;
+	padding: 1rem;
+}
+
+.stamp {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.15rem;
+	padding: 0.8rem 1.85rem;
+	border: 4px solid #f59e0b;
+	border-radius: 0.85rem;
+	background: rgb(14 31 23 / 0.92);
+	box-shadow:
+		inset 0 0 0 2px rgb(245 158 11 / 0.35),
+		0 18px 46px rgb(0 0 0 / 0.55),
+		0 0 36px rgb(245 158 11 / 0.25);
+	color: #f59e0b;
+	transform: rotate(-8deg);
+	opacity: 0;
+	animation: stamp-slam 1450ms var(--ease-out) forwards;
+}
+
+.stamp--self {
+	border-color: var(--gold);
+	color: var(--gold);
+	box-shadow:
+		inset 0 0 0 2px rgb(240 201 135 / 0.4),
+		0 18px 46px rgb(0 0 0 / 0.55),
+		0 0 36px rgb(240 201 135 / 0.25);
+}
+
+.stamp__word {
+	font-size: clamp(2.1rem, 9vw, 3.2rem);
+	font-weight: 900;
+	letter-spacing: 0.14em;
+	line-height: 1;
+	text-transform: uppercase;
+}
+
+.stamp__sub {
+	color: #f8efdc;
+	font-size: clamp(0.82rem, 2.8vw, 0.98rem);
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+
+@keyframes stamp-slam {
+	0% {
+		opacity: 0;
+		transform: scale(2.45) rotate(-18deg);
+	}
+	14% {
+		opacity: 1;
+		transform: scale(0.92) rotate(-6deg);
+	}
+	22% {
+		opacity: 1;
+		transform: scale(1.03) rotate(-8.5deg);
+	}
+	30% {
+		opacity: 1;
+		transform: scale(1) rotate(-8deg);
+	}
+	78% {
+		opacity: 1;
+		transform: scale(1) rotate(-8deg);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(0.96) translateY(-8px) rotate(-8deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.stamp {
+		animation: stamp-fade 1200ms ease forwards;
+	}
+
+	@keyframes stamp-fade {
+		0% {
+			opacity: 0;
+			transform: rotate(-4deg);
+		}
+		18%,
+		78% {
+			opacity: 1;
+			transform: rotate(-4deg);
+		}
+		100% {
+			opacity: 0;
+			transform: rotate(-4deg);
+		}
+	}
+}
