@@ -94,24 +94,62 @@
 			<div class="topbar__left">
 				<span class="brand">tres</span>
 				<span class="score-pill" aria-label="Aktuelle Runde und dein Punktestand">
-					Runde {{ roundNumber() }} · Du: <strong>{{ humanScore() }} Pkt.</strong>
+					<span class="score-pill__full">Runde {{ roundNumber() }} · Du:</span>
+					<span class="score-pill__short" aria-hidden="true">R{{ roundNumber() }} ·</span>
+					<strong>{{ humanScore() }} Pkt.</strong>
 				</span>
 			</div>
 			<div class="topbar__actions">
 				<button
 					type="button"
-					class="button button--ghost button--small"
+					class="button button--ghost button--icon"
 					[attr.aria-pressed]="muted()"
 					[attr.aria-label]="muted() ? 'Ton einschalten' : 'Ton ausschalten'"
+					[attr.title]="muted() ? 'Ton einschalten' : 'Ton ausschalten'"
 					(click)="toggleMute()"
 				>
-					{{ muted() ? 'Ton aus' : 'Ton an' }}
+					@if (muted()) {
+						<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M11 5L6 9H2v6h4l5 4V5z" />
+							<line x1="22" y1="9" x2="16" y2="15" />
+							<line x1="16" y1="9" x2="22" y2="15" />
+						</svg>
+					} @else {
+						<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M11 5L6 9H2v6h4l5 4V5z" />
+							<path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+							<path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+						</svg>
+					}
+					<span class="topbar__label">{{ muted() ? 'Ton aus' : 'Ton' }}</span>
 				</button>
-				<button type="button" class="button button--ghost button--small" (click)="showStats.set(true)">
-					Statistik
+				<button
+					type="button"
+					class="button button--ghost button--icon"
+					aria-label="Statistik"
+					title="Statistik"
+					(click)="showStats.set(true)"
+				>
+					<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M18 20V10" />
+						<path d="M12 20V4" />
+						<path d="M6 20v-6" />
+					</svg>
+					<span class="topbar__label">Statistik</span>
 				</button>
-				<button type="button" class="button button--ghost button--small" (click)="showRules.set(true)">
-					Regeln
+				<button
+					type="button"
+					class="button button--ghost button--icon"
+					aria-label="Regeln"
+					title="Regeln"
+					(click)="showRules.set(true)"
+				>
+					<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+						<circle cx="12" cy="12" r="10" />
+						<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+						<line x1="12" y1="17" x2="12.01" y2="17" />
+					</svg>
+					<span class="topbar__label">Regeln</span>
 				</button>
 				@if (confirmingExit()) {
 					<button type="button" class="button button--danger button--small" (click)="backToStart()">
@@ -136,32 +174,20 @@
 			</div>
 		</header>
 
-		<p class="turn" aria-live="polite">
-			@if (isHumanTurn()) {
-				Du bist dran.
-			} @else {
-				{{ currentPlayerName() }} ist dran.
+		<div class="turn-row">
+			<p class="turn" [class.turn--mine]="isHumanTurn()" aria-live="polite">
+				@if (isHumanTurn()) {
+					Du bist dran
+				} @else {
+					{{ currentPlayerName() }} ist dran
+				}
+			</p>
+			@if (tresAnnouncement(); as announcement) {
+				<p class="announcement" role="status">{{ announcement }}</p>
+			} @else if (lastAction(); as action) {
+				<p class="last-action" aria-live="polite">{{ action }}</p>
 			}
-		</p>
-
-		@if (lastAction(); as action) {
-			<p class="last-action" aria-live="polite">{{ action }}</p>
-		}
-
-		@if (tresOpen()) {
-			<div class="tres-banner" role="status" aria-live="assertive">
-				<span>
-					Nur noch eine Karte! Rufe „Tres!" ({{ tresSeconds() }} s) – sonst ziehst du 2 Strafkarten.
-				</span>
-				<button type="button" class="button button--primary tres-button" (click)="callTres()">
-					Tres! rufen
-				</button>
-			</div>
-		}
-
-		@if (tresAnnouncement(); as announcement) {
-			<p class="announcement" role="status">{{ announcement }}</p>
-		}
+		</div>
 
 		<section class="opponents" aria-label="Gegner">
 			@for (opponent of opponents(); track opponent.id) {
@@ -201,7 +227,11 @@
 				<span class="pile__label">Ablage</span>
 				@if (top(); as topCard) {
 					<div class="discard" [attr.data-active-color]="game.activeColor">
-						<app-card [card]="topCard" />
+						@for (card of [topCard]; track card.id) {
+							<div class="discard__card">
+								<app-card [card]="card" />
+							</div>
+						}
 						@if (pendingDraw() > 0) {
 							<span class="penalty-badge" role="status">+{{ pendingDraw() }}</span>
 						}
@@ -212,14 +242,23 @@
 			<div class="status">
 				<p class="status__color" [attr.data-active-color]="game.activeColor">
 					<span aria-hidden="true">{{ colorSymbols[game.activeColor] }}</span>
-					Aktuelle Farbe: {{ colorNames[game.activeColor] }}
+					{{ colorNames[game.activeColor] }}
 				</p>
 				<p class="status__direction">{{ directionHint() }}</p>
 				@if (pendingDraw() > 0) {
-					<p class="status__penalty">Offene Strafe: +{{ pendingDraw() }} Karten</p>
+					<p class="status__penalty">Strafe: +{{ pendingDraw() }} Karten</p>
 				}
 			</div>
 		</section>
+
+		@if (tresOpen()) {
+			<div class="tres-banner" role="status" aria-live="assertive">
+				<span>Nur noch 1 Karte ({{ tresSeconds() }} s) – sonst +2 Strafkarten!</span>
+				<button type="button" class="button button--primary tres-button" (click)="callTres()">
+					Tres! rufen
+				</button>
+			</div>
+		}
 
 		<section class="actions" aria-label="Aktionen">
 			@if (mustTakePenalty()) {
@@ -244,7 +283,7 @@
 		<section class="hand" aria-label="Deine Hand">
 			<div class="hand__header">
 				<h2 class="hand__title">
-					Deine Hand ({{ cardCountLabel(game.players[0].hand.length) }} · {{ handPointValue() }} Pkt.)
+					Deine Hand · {{ cardCountLabel(game.players[0].hand.length) }} · {{ handPointValue() }} Pkt.
 				</h2>
 				<button
 					type="button"
@@ -255,7 +294,7 @@
 					{{ isHandSorted() ? 'Sortiert' : 'Unsortiert' }}
 				</button>
 			</div>
-			<div class="hand__cards">
+			<div class="hand__cards" [class.hand__cards--crowded]="isHandCrowded()">
 				@for (card of displayedHand(); track card.id) {
 					<button
 						type="button"
@@ -288,34 +327,10 @@
 	<app-multiplayer (back)="showMultiplayer.set(false)" />
 }
 
-@if (currentWildCard(); as wildCard) {
-	<div class="overlay" role="presentation" (click)="cancelColor()">
-		<section
-			class="dialog"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="color-title"
-			(click)="$event.stopPropagation()"
-		>
-			<h2 id="color-title">Farbe wählen</h2>
-			<p class="dialog__hint">{{ handCardLabel(wildCard) }}: Welche Farbe gilt jetzt?</p>
-			<div class="color-grid">
-				@for (color of colors; track color) {
-					<button
-						type="button"
-						class="color-button"
-						[attr.data-color]="color"
-						autofocus
-						(click)="chooseColor(color)"
-					>
-						<span aria-hidden="true">{{ colorSymbols[color] }}</span>
-						{{ colorNames[color] }}
-					</button>
-				}
-			</div>
-			<button type="button" class="button button--ghost" (click)="cancelColor()">
-				Abbrechen
-			</button>
-		</section>
-	</div>
+@if (currentWildCard()) {
+	<app-color-dialog
+		[hint]="wildHint()"
+		(selectColor)="chooseColor($event)"
+		(cancel)="cancelColor()"
+	/>
 }

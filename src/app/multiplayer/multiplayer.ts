@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { CardComponent } from '../card/card';
 import { RulesDialogComponent } from '../rules-dialog/rules-dialog';
+import { ColorDialogComponent } from '../color-dialog/color-dialog';
 import { RoundScoreComponent, ScoreRow } from '../round-score/round-score';
 import { GameService } from '../game/game.service';
 import { SoundService } from '../game/sound.service';
@@ -55,7 +56,7 @@ function saveName(name: string): void {
 
 @Component({
 	selector: 'app-multiplayer',
-	imports: [CardComponent, RulesDialogComponent, RoundScoreComponent],
+	imports: [CardComponent, RulesDialogComponent, ColorDialogComponent, RoundScoreComponent],
 	templateUrl: './multiplayer.html',
 	styleUrl: './multiplayer.scss'
 })
@@ -126,6 +127,8 @@ export class MultiplayerComponent {
 		const hand = this.view()?.hand ?? [];
 		return this.isHandSorted() ? sortHand(hand) : hand;
 	});
+
+	readonly isHandCrowded = computed(() => (this.view()?.hand.length ?? 0) >= 8);
 
 	readonly handPointValue = computed(() => handPoints(this.view()?.hand ?? []));
 
@@ -243,11 +246,6 @@ export class MultiplayerComponent {
 
 	@HostListener('document:keydown.escape')
 	handleEscape(): void {
-		const view = this.view();
-		if (view && view.pendingWildCardId !== null && this.isMyTurn()) {
-			this.cancelWild();
-			return;
-		}
 		if (this.confirmingLeave()) {
 			this.confirmingLeave.set(false);
 		}

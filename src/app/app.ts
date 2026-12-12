@@ -2,6 +2,7 @@ import { Component, DestroyRef, HostListener, computed, inject, signal } from '@
 import { CardComponent } from './card/card';
 import { RulesDialogComponent } from './rules-dialog/rules-dialog';
 import { StatsDialogComponent } from './stats-dialog/stats-dialog';
+import { ColorDialogComponent } from './color-dialog/color-dialog';
 import { MultiplayerComponent } from './multiplayer/multiplayer';
 import { MultiplayerService } from './multiplayer/multiplayer.service';
 import { RoundScoreComponent, ScoreRow } from './round-score/round-score';
@@ -35,6 +36,7 @@ const CARD_BACK: Card = { id: 'back', color: 'wild', type: 'wild', value: null }
 		CardComponent,
 		RulesDialogComponent,
 		StatsDialogComponent,
+		ColorDialogComponent,
 		MultiplayerComponent,
 		RoundScoreComponent
 	],
@@ -161,6 +163,13 @@ export class App {
 		return state.players[0].hand.find((card) => card.id === state.pendingWildCardId) ?? null;
 	});
 
+	readonly wildHint = computed(() => {
+		const card = this.currentWildCard();
+		return card ? `${this.handCardLabel(card)}: Welche Farbe gilt jetzt?` : null;
+	});
+
+	readonly isHandCrowded = computed(() => (this.state()?.players[0]?.hand.length ?? 0) >= 8);
+
 	readonly directionHint = computed(() =>
 		this.state()?.direction === -1 ? '↺ Gegen den Uhrzeigersinn' : '↻ Im Uhrzeigersinn'
 	);
@@ -228,10 +237,6 @@ export class App {
 
 	@HostListener('document:keydown.escape')
 	handleEscape(): void {
-		if (this.currentWildCard()) {
-			this.cancelColor();
-			return;
-		}
 		if (this.confirmingExit()) {
 			this.confirmingExit.set(false);
 		}

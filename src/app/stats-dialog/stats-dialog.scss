@@ -95,9 +95,10 @@
 }
 
 .metric__value {
-	color: #f0c987;
+	color: var(--gold);
 	font-size: 1.35rem;
 	font-weight: 800;
+	font-variant-numeric: tabular-nums;
 }
 
 .metric__label {
@@ -139,8 +140,9 @@
 }
 
 .history-list__date {
-	color: #a9c2b4;
+	color: var(--text-dim);
 	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
 }
 
 .note {

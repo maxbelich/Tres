@@ -1,5 +1,14 @@
 # Changelog – tres
 
+## [2026-12-12] – Handy- & Design-Feinschliff
+
+- Ein-Bildschirm-Layout für Smartphones (`100dvh`): kompakte 1-Zeilen-Topbar mit SVG-Icons, 1-Zeilen-Gegnerleiste und unten angedockte Hand (`position: sticky`) mit Safe-Area-Abstand (`env(safe-area-inset-bottom)`)
+- Touch-Ergonomie: spielbare Karten sind auch ohne Hover leicht angehoben, überlappender Kartenfächer bei vielen Karten, `touch-action: manipulation` und Hover-Tooltips nur auf Mausgeräten
+- „Tres!“-Banner in Daumen-Nähe direkt über den Aktionen/Handkarten platziert
+- Gemeinsame Design-Tokens in `styles.scss` für identische Kartengrößen, Farben und Abstände in Einzel- und Mehrspieler
+- Kurze Ablege-Animation auf dem Ablagestapel bei Kartenwechsel (`prefers-reduced-motion`-konform)
+- Gemeinsamer nativer `<dialog>` für die Wild-Farbauswahl, `tabular-nums` für ruhige Zahlen sowie `theme-color` & `viewport-fit=cover`
+
 ## [2026-12-12] – Punktewertung & Feinschliff
 
 - Punktezähler für Einzel- und Mehrspieler: Zahlenkarten 1:1 (0–9), Sonderkarten (Aussetzen, Drehen, +2) = 20 Punkte, Wild-Karten (Farbe wählen, +4) = 50 Punkte; der Sieger erhält die Punkte aller gegnerischen Restkarten

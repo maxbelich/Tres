@@ -26,10 +26,11 @@
 }
 
 .score-hero__delta {
-	color: #f0c987;
+	color: var(--gold);
 	font-size: clamp(1.35rem, 4vw, 1.75rem);
 	font-weight: 800;
 	line-height: 1.15;
+	font-variant-numeric: tabular-nums;
 }
 
 .score-hero__sub {
@@ -74,8 +75,9 @@
 }
 
 .breakdown__sum {
-	color: #a9c2b4;
+	color: var(--text-dim);
 	font-size: 0.82rem;
+	font-variant-numeric: tabular-nums;
 }
 
 .breakdown__sum b {
@@ -130,8 +132,9 @@
 	padding: 0.05rem 0.28rem;
 	border-radius: 999px;
 	background: rgb(0 0 0 / 0.35);
-	color: #f0c987;
+	color: var(--gold);
 	font-size: 0.68rem;
+	font-variant-numeric: tabular-nums;
 }
 
 .standings {
@@ -183,7 +186,8 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.45rem;
-	color: #f0c987;
+	color: var(--gold);
+	font-variant-numeric: tabular-nums;
 }
 
 .standings__delta {

@@ -1,0 +1,29 @@
+<dialog
+	#dialog
+	class="dialog"
+	aria-labelledby="color-dialog-title"
+	[attr.closedby]="'any'"
+	(close)="onNativeClose()"
+>
+	<h1 id="color-dialog-title">Farbe wählen</h1>
+	@if (hint(); as text) {
+		<p class="dialog__hint">{{ text }}</p>
+	}
+	<div class="color-grid">
+		@for (color of colors; track color) {
+			<button
+				type="button"
+				class="color-button"
+				[attr.data-color]="color"
+				[attr.autofocus]="$first ? '' : null"
+				(click)="pick(color)"
+			>
+				<span aria-hidden="true">{{ colorSymbols[color] }}</span>
+				{{ colorNames[color] }}
+			</button>
+		}
+	</div>
+	<button type="button" class="button button--ghost" (click)="onCancelClick()">
+		Abbrechen
+	</button>
+</dialog>

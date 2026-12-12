@@ -1,3 +1,30 @@
+:root {
+	/* Gemeinsame Design-Tokens für Einzel- und Mehrspieler */
+	--card-w: clamp(4.1rem, 7.5vw, 5.25rem);
+	--gold: #f0c987;
+	--gold-bright: #f6d8a4;
+	--surface-deep: #0c2018;
+	--surface: #10251c;
+	--surface-raised: #133025;
+	--border: #2c4a3a;
+	--border-strong: #3f5a4b;
+	--text: #ecf5ef;
+	--text-muted: #c8d8cf;
+	--text-dim: #a9c2b4;
+
+	/* Karten- & Aktionsfarben */
+	--color-red: #c62828;
+	--color-yellow: #a16207;
+	--color-green: #2e7d32;
+	--color-blue: #1d4ed8;
+	--ring-red: #ef5350;
+	--ring-yellow: #fbc02d;
+	--ring-green: #66bb6a;
+	--ring-blue: #5b8def;
+
+	--ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 *,
 *::before,
 *::after {
@@ -8,13 +35,13 @@ html,
 body {
 	margin: 0;
 	padding: 0;
+	background-color: #0b1e16;
 }
 
 body {
 	min-height: 100dvh;
-	background:
-		radial-gradient(circle at 50% 0%, #17382a 0%, #0b1e16 55%, #081510 100%);
-	color: #ecf5ef;
+	background: radial-gradient(circle at 50% 0%, #17382a 0%, #0b1e16 55%, #081510 100%);
+	color: var(--text);
 	font-family:
 		system-ui,
 		-apple-system,
@@ -22,8 +49,22 @@ body {
 		Roboto,
 		sans-serif;
 	-webkit-font-smoothing: antialiased;
+	-webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select,
+textarea {
+	touch-action: manipulation;
 }
 
 :focus-visible {
 	outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+	:root {
+		--card-w: clamp(3.75rem, 17vw, 4.5rem);
+	}
 }
