@@ -39,9 +39,14 @@ function baseState(overrides: Partial<GameState> = {}): GameState {
 function setup(state: GameState | null) {
 	const fake = {
 		state: signal<GameState | null>(state).asReadonly(),
+		botCount: signal(2),
+		difficulty: signal<'easy' | 'normal' | 'strong'>('normal'),
+		lastResult: signal(null),
 		startGame: vi.fn(),
 		newRound: vi.fn(),
 		backToStart: vi.fn(),
+		selectBotCount: vi.fn(),
+		selectDifficulty: vi.fn(),
 		playHumanCard: vi.fn(),
 		chooseHumanColor: vi.fn(),
 		cancelHumanColorChoice: vi.fn(),
@@ -82,25 +87,32 @@ describe('App – Tres-Ruf', () => {
 });
 
 describe('App – Start', () => {
-	it('startet mit zwei Bots als Standard', () => {
+	it('startet mit den gespeicherten Einstellungen', () => {
 		const { fixture, fake } = setup(null);
 
 		const startButton = fixture.nativeElement.querySelector('.actions .button--primary') as HTMLButtonElement;
 		startButton.click();
 
-		expect(fake.startGame).toHaveBeenCalledWith(2);
+		expect(fake.startGame).toHaveBeenCalledTimes(1);
 	});
 
-	it('übernimmt die gewählte Bot-Anzahl', () => {
+	it('übergibt die gewählte Bot-Anzahl', () => {
 		const { fixture, fake } = setup(null);
 
 		const options = fixture.nativeElement.querySelectorAll('.bot-choice__option') as NodeListOf<HTMLButtonElement>;
 		options[2].click();
-		fixture.detectChanges();
 
-		const startButton = fixture.nativeElement.querySelector('.actions .button--primary') as HTMLButtonElement;
-		startButton.click();
+		expect(fake.selectBotCount).toHaveBeenCalledWith(3);
+	});
 
-		expect(fake.startGame).toHaveBeenCalledWith(3);
+	it('übergibt die gewählte Schwierigkeit', () => {
+		const { fixture, fake } = setup(null);
+
+		const difficultyButtons = fixture.nativeElement.querySelectorAll(
+			'.bot-choice__option--wide'
+		) as NodeListOf<HTMLButtonElement>;
+		difficultyButtons[2].click();
+
+		expect(fake.selectDifficulty).toHaveBeenCalledWith('strong');
 	});
 });

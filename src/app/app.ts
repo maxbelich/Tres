@@ -1,7 +1,9 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { CardComponent } from './card/card';
 import { RulesDialogComponent } from './rules-dialog/rules-dialog';
+import { StatsDialogComponent } from './stats-dialog/stats-dialog';
 import { Card, COLOR_NAMES, COLOR_SYMBOLS, COLORS, cardDescription } from './game/cards';
+import { BOT_DIFFICULTIES, BotDifficulty, DIFFICULTY_NAMES } from './game/bot';
 import { GameService } from './game/game.service';
 import {
 	canDraw as canDrawFromState,
@@ -15,7 +17,7 @@ const CARD_BACK: Card = { id: 'back', color: 'wild', type: 'wild', value: null }
 
 @Component({
 	selector: 'app-root',
-	imports: [CardComponent, RulesDialogComponent],
+	imports: [CardComponent, RulesDialogComponent, StatsDialogComponent],
 	templateUrl: './app.html',
 	styleUrl: './app.scss'
 })
@@ -28,8 +30,13 @@ export class App {
 	readonly colorSymbols = COLOR_SYMBOLS;
 	readonly cardBack = CARD_BACK;
 	readonly showRules = signal(false);
+	readonly showStats = signal(false);
 	readonly botOptions = [1, 2, 3] as const;
-	readonly selectedBots = signal(2);
+	readonly difficulties = BOT_DIFFICULTIES;
+	readonly difficultyNames = DIFFICULTY_NAMES;
+	readonly botCount = this.game.botCount;
+	readonly difficulty = this.game.difficulty;
+	readonly lastResult = this.game.lastResult;
 
 	readonly top = computed(() => {
 		const state = this.state();
@@ -100,12 +107,26 @@ export class App {
 		return caller.isHuman ? 'Du hast „Tres!" gerufen.' : `${caller.name} ruft „Tres!"`;
 	});
 
+	readonly lastResultText = computed(() => {
+		const result = this.lastResult();
+		if (!result) {
+			return null;
+		}
+		const bots = result.botCount === 1 ? '1 Bot' : `${result.botCount} Bots`;
+		const outcome = result.won ? 'Sieg' : 'Niederlage';
+		return `${outcome} gegen ${bots} auf ${DIFFICULTY_NAMES[result.difficulty]}`;
+	});
+
 	start(): void {
-		this.game.startGame(this.selectedBots());
+		this.game.startGame();
 	}
 
 	selectBots(count: number): void {
-		this.selectedBots.set(count);
+		this.game.selectBotCount(count);
+	}
+
+	selectDifficulty(difficulty: BotDifficulty): void {
+		this.game.selectDifficulty(difficulty);
 	}
 
 	callTres(): void {
@@ -114,6 +135,10 @@ export class App {
 
 	@HostListener('document:keydown.escape')
 	handleEscape(): void {
+		if (this.showStats()) {
+			this.showStats.set(false);
+			return;
+		}
 		if (this.currentWildCard()) {
 			this.cancelColor();
 			return;

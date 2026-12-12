@@ -1,5 +1,13 @@
 # Changelog – tres
 
+## [2026-12-12] – Epic 3
+
+- Drei Bot-Schwierigkeiten: Leicht, Normal, Stark (Stark spart Wild-Karten und nutzt Skip/Draw gezielt)
+- Bot-Anzahl und Schwierigkeit werden im Browser gemerkt
+- Statistik-Bereich mit Partien, Siegen, Niederlagen, Siegquote, Serien, Werten pro Schwierigkeit und letzten 10 Runden
+- Ergebniszeile am Rundenende; Statistik zurücksetzen mit Sicherheitsabfrage
+- Speicherung robust gegen kaputte Daten und nicht verfügbaren `localStorage`
+
 ## [2026-12-12] – Epic 2
 
 - 1–3 Bots vor dem Spiel wählbar (Standard: 2)

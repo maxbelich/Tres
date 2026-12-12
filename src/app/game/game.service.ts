@@ -1,6 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Card, CardColor } from './cards';
-import { chooseBotCard, chooseBotColor } from './bot';
+import { BotDifficulty, chooseBotCard, chooseBotColor } from './bot';
 import {
 	callTres,
 	cancelWildChoice,
@@ -13,30 +13,49 @@ import {
 	playCard,
 	takePenalty
 } from './game-logic';
+import {
+	GameSettings,
+	getBrowserStorage,
+	loadSettings,
+	RoundResult,
+	saveSettings
+} from './stats';
+import { StatsService } from './stats.service';
 
 const BOT_THINK_TIME_MS = 900;
 const TRES_WINDOW_MS = 1500;
 
 @Injectable({ providedIn: 'root' })
 export class GameService {
+	private readonly stats = inject(StatsService);
+	private readonly storage = getBrowserStorage();
+	private readonly savedSettings: GameSettings = loadSettings(this.storage);
+
+	readonly botCount = signal(this.savedSettings.botCount);
+	readonly difficulty = signal<BotDifficulty>(this.savedSettings.difficulty);
+	readonly lastResult = signal<RoundResult | null>(null);
+
 	private readonly gameState = signal<GameState | null>(null);
-	private readonly bots = signal(2);
+	private activeBotCount = this.savedSettings.botCount;
+	private activeDifficulty: BotDifficulty = this.savedSettings.difficulty;
 	private botTimer: ReturnType<typeof setTimeout> | null = null;
 	private tresTimer: ReturnType<typeof setTimeout> | null = null;
 
 	readonly state = this.gameState.asReadonly();
 
-	startGame(botCount = 2): void {
+	startGame(): void {
 		this.clearBotTimer();
 		this.clearTresTimer();
-		this.bots.set(botCount);
-		const names = ['Du', ...Array.from({ length: botCount }, (_, index) => `Bot ${index + 1}`)];
-		this.gameState.set(createGame(names));
+		this.activeBotCount = this.botCount();
+		this.activeDifficulty = this.difficulty();
+		this.lastResult.set(null);
+		const names = ['Du', ...Array.from({ length: this.activeBotCount }, (_, index) => `Bot ${index + 1}`)];
+		this.applyState(createGame(names));
 		this.scheduleBotTurn();
 	}
 
 	newRound(): void {
-		this.startGame(this.bots());
+		this.startGame();
 	}
 
 	backToStart(): void {
@@ -45,12 +64,23 @@ export class GameService {
 		this.gameState.set(null);
 	}
 
+	selectBotCount(count: number): void {
+		const next = Math.min(3, Math.max(1, Math.round(count)));
+		this.botCount.set(next);
+		this.persistSettings();
+	}
+
+	selectDifficulty(difficulty: BotDifficulty): void {
+		this.difficulty.set(difficulty);
+		this.persistSettings();
+	}
+
 	playHumanCard(cardId: string): void {
 		const state = this.prepareHumanAction();
 		if (!state) {
 			return;
 		}
-		this.gameState.set(playCard(state, 0, cardId));
+		this.applyState(playCard(state, 0, cardId));
 		this.scheduleBotTurn();
 		this.scheduleTresClose();
 	}
@@ -60,7 +90,7 @@ export class GameService {
 		if (!state) {
 			return;
 		}
-		this.gameState.set(chooseWildColor(state, 0, color));
+		this.applyState(chooseWildColor(state, 0, color));
 		this.scheduleBotTurn();
 		this.scheduleTresClose();
 	}
@@ -70,7 +100,7 @@ export class GameService {
 		if (!state) {
 			return;
 		}
-		this.gameState.set(cancelWildChoice(state));
+		this.applyState(cancelWildChoice(state));
 	}
 
 	callHumanTres(): void {
@@ -79,7 +109,7 @@ export class GameService {
 			return;
 		}
 		this.clearTresTimer();
-		this.gameState.set(callTres(state));
+		this.applyState(callTres(state));
 		this.scheduleBotTurn();
 	}
 
@@ -88,7 +118,7 @@ export class GameService {
 		if (!state) {
 			return;
 		}
-		this.gameState.set(drawCard(state, 0));
+		this.applyState(drawCard(state, 0));
 		this.scheduleBotTurn();
 	}
 
@@ -97,7 +127,7 @@ export class GameService {
 		if (!state) {
 			return;
 		}
-		this.gameState.set(endTurn(state, 0));
+		this.applyState(endTurn(state, 0));
 		this.scheduleBotTurn();
 	}
 
@@ -106,8 +136,31 @@ export class GameService {
 		if (!state) {
 			return;
 		}
-		this.gameState.set(takePenalty(state, 0));
+		this.applyState(takePenalty(state, 0));
 		this.scheduleBotTurn();
+	}
+
+	private persistSettings(): void {
+		saveSettings(this.storage, {
+			botCount: this.botCount(),
+			difficulty: this.difficulty()
+		});
+	}
+
+	/** Zentrale Zustandsänderung; erfasst genau einmal das Rundenergebnis. */
+	private applyState(next: GameState): void {
+		const previous = this.gameState();
+		this.gameState.set(next);
+		if (next.winner !== null && previous?.winner === null) {
+			const won = next.winner === 0;
+			this.stats.recordRound(this.activeBotCount, this.activeDifficulty, won);
+			this.lastResult.set({
+				playedAt: new Date().toISOString(),
+				botCount: this.activeBotCount,
+				difficulty: this.activeDifficulty,
+				won
+			});
+		}
 	}
 
 	private clearBotTimer(): void {
@@ -137,7 +190,7 @@ export class GameService {
 		if (state.tresWindow && state.currentPlayer === 0) {
 			this.clearTresTimer();
 			const closed = closeTresWindow(state);
-			this.gameState.set(closed);
+			this.applyState(closed);
 			return closed;
 		}
 		return state;
@@ -158,7 +211,7 @@ export class GameService {
 			this.tresTimer = null;
 			const current = this.gameState();
 			if (current) {
-				this.gameState.set(closeTresWindow(current));
+				this.applyState(closeTresWindow(current));
 			}
 		}, TRES_WINDOW_MS);
 	}
@@ -186,7 +239,7 @@ export class GameService {
 		// Erst das „Tres!"-Fenster schließen; vergessene Rufe kosten jetzt 2 Karten.
 		if (state.tresWindow) {
 			state = closeTresWindow(state);
-			this.gameState.set(state);
+			this.applyState(state);
 		}
 
 		if (state.winner !== null || state.players[state.currentPlayer].isHuman) {
@@ -199,17 +252,17 @@ export class GameService {
 
 		if (state.drawnCardId !== null) {
 			const drawn = player.hand.find((card) => card.id === state.drawnCardId);
-			this.gameState.set(
+			this.applyState(
 				drawn ? this.playBotCard(state, playerIndex, drawn) : endTurn(state, playerIndex)
 			);
 		} else {
-			const card = chooseBotCard(state, playerIndex);
+			const card = chooseBotCard(state, playerIndex, this.activeDifficulty);
 			if (card) {
-				this.gameState.set(this.playBotCard(state, playerIndex, card));
+				this.applyState(this.playBotCard(state, playerIndex, card));
 			} else if (state.pendingDraw > 0) {
-				this.gameState.set(takePenalty(state, playerIndex));
+				this.applyState(takePenalty(state, playerIndex));
 			} else {
-				this.gameState.set(drawCard(state, playerIndex));
+				this.applyState(drawCard(state, playerIndex));
 			}
 		}
 
@@ -217,7 +270,10 @@ export class GameService {
 	}
 
 	private playBotCard(state: GameState, playerIndex: number, card: Card): GameState {
-		const color = card.color === 'wild' ? chooseBotColor(state, playerIndex) : undefined;
+		const color =
+			card.color === 'wild'
+				? chooseBotColor(state, playerIndex, this.activeDifficulty)
+				: undefined;
 		return playCard(state, playerIndex, card.id, color);
 	}
 }

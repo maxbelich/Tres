@@ -84,6 +84,29 @@ describe('chooseBotCard', () => {
 
 		expect(chooseBotCard(game, 0)).toBeNull();
 	});
+
+	it('wählt auf Leicht zufällig unter den legalen Karten', () => {
+		const game = state(
+			[
+				[card('red-9', 'red', 'number', 9), card('blue-5', 'blue', 'number', 5)],
+				[card('green-7', 'green', 'number', 7)]
+			],
+			[card('red-5', 'red', 'number', 5)]
+		);
+
+		expect(chooseBotCard(game, 0, 'easy', () => 0)?.id).toBe('red-9');
+		expect(chooseBotCard(game, 0, 'easy', () => 0.99)?.id).toBe('blue-5');
+	});
+
+	it('spart auf Stark Wild-Karten und spielt zuerst Zahlen', () => {
+		const game = state(
+			[[card('red-9', 'red', 'number', 9), card('wild-1', 'wild', 'wild')], [card('green-7', 'green', 'number', 7)]],
+			[card('red-5', 'red', 'number', 5)]
+		);
+
+		expect(chooseBotCard(game, 0, 'normal')?.id).toBe('wild-1');
+		expect(chooseBotCard(game, 0, 'strong')?.id).toBe('red-9');
+	});
 });
 
 describe('chooseBotColor', () => {
@@ -102,5 +125,17 @@ describe('chooseBotColor', () => {
 		);
 
 		expect(chooseBotColor(game, 0)).toBe('green');
+	});
+
+	it('wählt auf Leicht eine zufällige Farbe', () => {
+		const game = state(
+			[
+				[card('green-2', 'green', 'number', 2), card('blue-9', 'blue', 'number', 9)],
+				[card('green-7', 'green', 'number', 7)]
+			],
+			[card('red-5', 'red', 'number', 5)]
+		);
+
+		expect(chooseBotColor(game, 0, 'easy', () => 0)).toBe('red');
 	});
 });

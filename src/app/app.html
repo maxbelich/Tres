@@ -14,8 +14,8 @@
 						<button
 							type="button"
 							class="bot-choice__option"
-							[class.bot-choice__option--active]="selectedBots() === count"
-							[attr.aria-pressed]="selectedBots() === count"
+							[class.bot-choice__option--active]="botCount() === count"
+							[attr.aria-pressed]="botCount() === count"
 							(click)="selectBots(count)"
 						>
 							{{ count }}
@@ -23,8 +23,28 @@
 					}
 				</div>
 			</div>
+
+			<div class="bot-choice" role="group" aria-labelledby="difficulty-label">
+				<span id="difficulty-label" class="bot-choice__label">Schwierigkeit</span>
+				<div class="bot-choice__options">
+					@for (level of difficulties; track level) {
+						<button
+							type="button"
+							class="bot-choice__option bot-choice__option--wide"
+							[class.bot-choice__option--active]="difficulty() === level"
+							[attr.aria-pressed]="difficulty() === level"
+							(click)="selectDifficulty(level)"
+						>
+							{{ difficultyNames[level] }}
+						</button>
+					}
+				</div>
+			</div>
 			<div class="actions">
 				<button type="button" class="button button--primary" (click)="start()">Spiel starten</button>
+				<button type="button" class="button button--ghost" (click)="showStats.set(true)">
+					Statistik
+				</button>
 				<button type="button" class="button button--ghost" (click)="showRules.set(true)">
 					Regeln
 				</button>
@@ -41,6 +61,9 @@
 			} @else {
 				<h1>{{ winnerName() }} gewinnt</h1>
 				<p class="lead">Die Runde ist vorbei. Noch einmal?</p>
+			}
+			@if (lastResultText(); as resultText) {
+				<p class="result-line">{{ resultText }}</p>
 			}
 			<div class="actions">
 				<button type="button" class="button button--primary" (click)="newRound()">
@@ -170,6 +193,10 @@
 
 @if (showRules()) {
 	<app-rules-dialog (close)="showRules.set(false)" />
+}
+
+@if (showStats()) {
+	<app-stats-dialog (close)="showStats.set(false)" />
 }
 
 @if (currentWildCard(); as wildCard) {
