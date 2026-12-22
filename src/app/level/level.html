@@ -1,0 +1,217 @@
+<main>
+	<header>
+		@if (room() || board()) {
+			<span>{{ room()?.code || 'Solo' }}</span>
+		} @else {
+			<a href="./">← Max’ Games</a>
+		}
+		<h1>Level 10</h1>
+		@if (room() || board()) {
+			<button (click)="leave()" [disabled]="busy()">Verlassen</button>
+		}
+	</header>
+	@if (error()) {
+		<p role="alert">{{ error() }}</p>
+	}
+	@if (board(); as b) {
+		@let self = b.players[b.me]; @let active = b.me === b.turn && b.phase === 'play' && !busy();
+		@let playing = active && b.drawn;
+		<section class="scores">
+			@for (p of b.players; track $index) {
+				<div [class.current]="$index === b.turn && b.phase === 'play'" [title]="label(p.level)">
+					<strong>{{ p.name }} {{ $index === b.me && room() ? '(du)' : '' }}</strong>
+					<span>
+						L{{ p.level }}{{ p.groups.length ? ' ✓' : '' }} · {{ b.counts[$index] }} Karten ·
+						{{ p.points }} P.</span
+					>
+				</div>
+			}
+		</section>
+		<section class="panel">
+			<small
+				>Runde {{ b.round }} · Level {{ self.level }} von 10
+				{{ self.groups.length ? '✓ geschafft' : '' }}</small
+			>
+			<h2>{{ label(self.level) }}</h2>
+			@if (b.phase === 'play') {
+				<div class="stacks">
+					<button [disabled]="!active || b.drawn" (click)="act({ type: 'draw' })">
+						<b aria-hidden="true">10</b>Ziehen
+					</button>
+					<button [disabled]="!active || b.drawn || pause(b.top)" (click)="act({ type: 'take' })">
+						<level-face [id]="b.top" />Ablage
+					</button>
+				</div>
+				<p aria-live="polite">
+					{{ b.message }}
+					<strong>{{
+						b.me !== b.turn
+							? b.players[b.turn].name + ' ist dran.'
+							: !b.drawn
+								? 'Ziehe eine Karte.'
+								: self.groups.length
+									? 'Lege an oder wirf ab.'
+									: 'Lege dein Level aus oder wirf ab.'
+					}}</strong>
+				</p>
+			} @else {
+				<h2>{{ b.message }}</h2>
+				<p>
+					{{
+						b.phase === 'over' ? 'Partie beendet.' : 'Alle mit ✓ steigen ein Level auf.'
+					}}
+					Minuspunkte sind eingerechnet.
+				</p>
+				@if (!b.me) {
+					@if (b.phase === 'round') {
+						<button class="gold" [disabled]="busy()" (click)="act({ type: 'next' })">
+							Nächste Runde
+						</button>
+					} @else {
+						<button
+							class="gold"
+							[disabled]="busy()"
+							(click)="room() ? request('start') : solo(b.players.length - 1)"
+						>
+							Neue Partie
+						</button>
+					}
+				} @else {
+					Warte auf {{ b.players[0].name }}.
+				}
+			}
+		</section>
+		<div class="groups">
+			@for (item of table(); track $index) {
+				<button
+					[disabled]="!playing || !self.groups.length || !fits($index)"
+					(click)="act({ type: 'add', card: selected()[0], group: $index })"
+				>
+					{{ item.name }} · {{ item.group.kind }}
+					{{ playing && self.groups.length && fits($index) ? '＋ Anlegen' : '' }}
+					<div class="row">
+						@for (c of item.group.cards; track c) {
+							<level-face [id]="c" />
+						}
+					</div>
+				</button>
+			}
+		</div>
+		<section class="panel hand">
+			<div class="tools">
+				<strong>Deine Hand · {{ b.hand.length }}</strong>
+				<button (click)="bySuit.set(!bySuit())">
+					Nach {{ bySuit() ? 'Zahl' : 'Farbe' }} sortieren
+				</button>
+			</div>
+			<div class="row">
+				@for (c of sorted(); track c) {
+					<button
+						[disabled]="!playing"
+						[attr.aria-pressed]="selected().includes(c)"
+						(click)="select(c)"
+					>
+						<level-face [id]="c" />
+					</button>
+				}
+			</div>
+			@if (playing) {
+				<div class="actions">
+					@if (!self.groups.length) {
+						<button [disabled]="!hint()" (click)="selected.set(hint()!)">
+							{{ hint() ? 'Vorschlag' : 'Noch kein Level' }}
+						</button>
+						<button
+							class="gold"
+							[disabled]="!canLay()"
+							(click)="act({ type: 'lay', cards: selected() })"
+						>
+							Auslegen
+						</button>
+					}
+					<button
+						[disabled]="selected().length !== 1"
+						(click)="act({ type: 'drop', card: selected()[0] })"
+					>
+						Abwerfen
+					</button>
+				</div>
+			}
+		</section>
+	} @else if (room(); as r) {
+		<section class="panel">
+			<small>Raumcode</small>
+			<h2>{{ r.code }}</h2>
+			<p>Teile den Code oder die Adresse dieser Seite.</p>
+			<p>{{ r.names.join(' · ') }}</p>
+			@if (!r.me) {
+				<button class="gold" [disabled]="busy() || r.names.length < 2" (click)="request('start')">
+					Partie starten
+				</button>
+			} @else {
+				Warte auf {{ r.names[0] }}.
+			}
+		</section>
+	} @else {
+		<section class="panel intro">
+			<div class="row">
+				<level-face [id]="20" /><level-face [id]="47" /><level-face [id]="35" />
+			</div>
+			<h2>Zehn Level bis zum Sieg</h2>
+			<p>Sammle die passende Kombination und werde deine restlichen Karten los.</p>
+		</section>
+		<div class="modes">
+			<section class="panel">
+				<h2>Solo</h2>
+				<select #bots aria-label="Anzahl Bots">
+					<option value="1">1 Bot</option>
+					<option value="2" selected>2 Bots</option>
+					<option value="3">3 Bots</option>
+				</select>
+				<button class="gold" [disabled]="busy()" (click)="solo(+bots.value)">Solo starten</button>
+			</section>
+			<section class="panel">
+				<h2>Mehrspieler</h2>
+				<input #name placeholder="Dein Name" aria-label="Dein Name" maxlength="20" />
+				<button class="gold" [disabled]="busy()" (click)="request('create', name.value)">
+					Raum erstellen
+				</button>
+				<input #invite placeholder="Raumcode" aria-label="Raumcode" [value]="code" maxlength="6" />
+				<button [disabled]="busy()" (click)="request('join', name.value, undefined, invite.value)">
+					Beitreten
+				</button>
+				@if (busy()) {
+					<p>Verbindung läuft. Der erste Start kann eine Minute dauern.</p>
+				}
+			</section>
+		</div>
+	}
+	<details class="panel">
+		<summary>Spielregeln & alle Level</summary>
+		<p>
+			Ziehe vom Stapel oder nimm die offene Karte. Wähle alle Karten deines Levels auf einmal und
+			drücke „Auslegen“. Ein Satz hat gleiche Zahlen, eine Folge lückenlose Zahlen von 1 bis 13. Die
+			Farbe ist dabei egal. Für eine Farbgruppe zählt nur das Symbol.
+		</p>
+		<p>
+			★ ersetzt eine Karte. Jede Gruppe braucht mindestens eine echte Zahl. Bei mehreren Lösungen
+			zählt der erste passende Vorschlag. Joker in Folgen füllen zuerst Lücken, dann links, dann
+			rechts. Sie bleiben liegen.
+		</p>
+		<p>
+			Nach dem Auslegen kannst du einzelne Karten an jede passende Gruppe anlegen. Wähle eine Karte
+			und dann die Gruppe. Beende deinen Zug durch Abwerfen. Eine Pause Ⅱ überspringt die nächste
+			Person und darf nicht aufgenommen werden.
+		</p>
+		<p>
+			Eine leere Hand beendet die Runde sofort. Wer ausgelegt hat, steigt auf. Restkarten zählen als
+			Minuspunkte (Zahlwert, Pause 15, Joker 25). Wer Level 10 schafft, gewinnt am Rundenende. Bei
+			mehreren entscheidet die niedrigste Punktsumme, bei Gleichstand teilen sie den Sieg.
+		</p>
+		<ol>
+			@for (task of tasks; track $index) {
+				<li>{{ task }}</li>
+			}
+		</ol>
+	</details>
+</main>
