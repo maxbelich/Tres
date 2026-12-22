@@ -1,3 +1,5 @@
+import { Celebration } from '../shared/celebration';
+import { cardFlights } from '../shared/card-flights';
 import { Component, computed, signal, OnDestroy } from '@angular/core';
 import {
 	Board,
@@ -5,6 +7,7 @@ import {
 	Move,
 	RoomView,
 	botTurn,
+	winners,
 	deal,
 	extend,
 	goals,
@@ -21,7 +24,7 @@ import { Face } from './face';
 
 @Component({
 	selector: 'app-root',
-	imports: [Face],
+	imports: [Face, Celebration],
 	templateUrl: './level.html',
 	styleUrl: './level.scss'
 })
@@ -41,6 +44,7 @@ export class Level implements OnDestroy {
 	private timer?: number;
 	private polling = false;
 	private generation = 0;
+	readonly finalists = computed(() => winners(this.board()!.players).join(' & '));
 	readonly sorted = computed(() => {
 		const key = (c: number) =>
 			c >= 104 ? 200 + c : this.bySuit() ? suit(c) * 13 + rank(c) : rank(c) * 4 + suit(c);
@@ -65,6 +69,7 @@ export class Level implements OnDestroy {
 		);
 	});
 	constructor() {
+		cardFlights();
 		if (this.code) {
 			this.token = sessionStorage.getItem('level.' + this.code) ?? '';
 			if (this.token) this.request('resume');

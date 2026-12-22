@@ -531,21 +531,6 @@
 	transition: box-shadow 200ms var(--ease-out);
 }
 
-.discard__card {
-	animation: card-land 190ms var(--ease-out);
-}
-
-@keyframes card-land {
-	from {
-		opacity: 0.4;
-		transform: translateY(-10px) scale(0.95);
-	}
-	to {
-		opacity: 1;
-		transform: translateY(0) scale(1);
-	}
-}
-
 .discard[data-active-color='red'] {
 	--ring: var(--ring-red);
 }

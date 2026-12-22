@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { botTurn, deal, extend, goals, move, solve, view } from '../shared/game/level';
+import { botTurn, deal, extend, goals, move, solve, view, winners } from '../shared/game/level';
 import { LevelRooms } from './level';
 
 describe('Level 10', () => {
@@ -86,6 +86,30 @@ describe('Level 10', () => {
 		move(g, 0, { type: 'drop', card: 10 });
 		expect(g.phase).toBe('over');
 		expect(g.message).toBe('Sieg für B!');
+	});
+	it('keeps the round winner separate from all tied overall winners', () => {
+		const g = deal(['A', 'B', 'C']);
+		g.players.forEach((p) => {
+			p.level = 10;
+			p.groups = solve([0, 1, 2, 3, 4, 13, 15, 17, 19], goals[9])!;
+		});
+		g.players[0].points = 30;
+		g.hands = [[10], [12], [25]];
+		g.drawn = true;
+		move(g, 0, { type: 'drop', card: 10 });
+		const board = view(g, 1);
+		expect(board.counts.indexOf(0)).toBe(0);
+		expect(winners(board.players)).toEqual(['B', 'C']);
+	});
+	it('reports the draw source once per successful draw without disclosing the hand', () => {
+		const g = deal(['A', 'B']);
+		move(g, 0, { type: 'take' });
+		expect(move(g, 0, { type: 'draw' })).toBe(false);
+		expect(view(g, 1)).toMatchObject({ source: 'take', drawNumber: 1 });
+		move(g, 0, { type: 'drop', card: g.hands[0].at(-1)! });
+		move(g, 1, { type: 'draw' });
+		expect(view(g, 0)).toMatchObject({ source: 'draw', drawNumber: 2 });
+		expect(view(g, 0)).not.toHaveProperty('hands');
 	});
 	it('bots use a playable discard to finish', () => {
 		const g = deal(['A', 'B']);

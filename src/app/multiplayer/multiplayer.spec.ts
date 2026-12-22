@@ -241,7 +241,8 @@ describe('MultiplayerComponent', () => {
 			})
 		);
 
-		expect(fixture.nativeElement.textContent).toContain('Gewonnen!');
+		expect(fixture.nativeElement.textContent).toContain('Gewonnen! · Max');
+		expect(fixture.nativeElement.querySelectorAll('app-celebration').length).toBe(1);
 		expect(fixture.nativeElement.textContent).toContain('+75 Punkte');
 		const rematch = fixture.nativeElement.querySelector('.actions .button--primary') as HTMLButtonElement;
 		expect(rematch.textContent).toContain('Nächste Runde');

@@ -16,9 +16,22 @@
 	@if (board(); as b) {
 		@let self = b.players[b.me]; @let active = b.me === b.turn && b.phase === 'play' && !busy();
 		@let playing = active && b.drawn;
-		<section class="scores">
+		<section
+			class="scores"
+			[attr.data-round]="b.round"
+			[attr.data-turn]="b.turn"
+			[attr.data-self]="b.me"
+			[attr.data-draw]="b.drawNumber"
+			[attr.data-drawn]="b.drawn"
+			[attr.data-source]="b.source"
+		>
 			@for (p of b.players; track $index) {
-				<div [class.current]="$index === b.turn && b.phase === 'play'" [title]="label(p.level)">
+				<div
+					[attr.data-seat]="$index"
+					[attr.data-count]="b.counts[$index]"
+					[class.current]="$index === b.turn && b.phase === 'play'"
+					[title]="label(p.level)"
+				>
 					<strong>{{ p.name }} {{ $index === b.me && room() ? '(du)' : '' }}</strong>
 					<span>
 						L{{ p.level }}{{ p.groups.length ? ' ✓' : '' }} · {{ b.counts[$index] }} Karten ·
@@ -33,15 +46,15 @@
 				{{ self.groups.length ? '✓ geschafft' : '' }}</small
 			>
 			<h2>{{ label(self.level) }}</h2>
+			<div class="stacks">
+				<button [disabled]="!active || b.drawn" (click)="act({ type: 'draw' })">
+					<b data-deck aria-hidden="true">10</b>Ziehen
+				</button>
+				<button [disabled]="!active || b.drawn || pause(b.top)" (click)="act({ type: 'take' })">
+					@for (top of [b.top]; track top) {<level-face [attr.data-pile]="top" [id]="top" />} Ablage
+				</button>
+			</div>
 			@if (b.phase === 'play') {
-				<div class="stacks">
-					<button [disabled]="!active || b.drawn" (click)="act({ type: 'draw' })">
-						<b aria-hidden="true">10</b>Ziehen
-					</button>
-					<button [disabled]="!active || b.drawn || pause(b.top)" (click)="act({ type: 'take' })">
-						<level-face [id]="b.top" />Ablage
-					</button>
-				</div>
 				<p aria-live="polite">
 					{{ b.message }}
 					<strong>{{
@@ -55,11 +68,15 @@
 					}}</strong>
 				</p>
 			} @else {
-				<h2>{{ b.message }}</h2>
+				<app-celebration
+					[title]="b.phase === 'over' ? 'Gesamtsieg' : 'Rundensieg'"
+					[winner]="b.phase === 'over' ? finalists() : b.players[b.counts.indexOf(0)].name"
+				/>
+				@if (b.phase === 'over') {
+					<p>Rundensieg · {{ b.players[b.counts.indexOf(0)].name }}</p>
+				}
 				<p>
-					{{
-						b.phase === 'over' ? 'Partie beendet.' : 'Alle mit ✓ steigen ein Level auf.'
-					}}
+					{{ b.phase === 'over' ? 'Partie beendet.' : 'Alle mit ✓ steigen ein Level auf.' }}
 					Minuspunkte sind eingerechnet.
 				</p>
 				@if (!b.me) {
@@ -91,7 +108,7 @@
 					{{ playing && self.groups.length && fits($index) ? '＋ Anlegen' : '' }}
 					<div class="row">
 						@for (c of item.group.cards; track c) {
-							<level-face [id]="c" />
+							<level-face [attr.data-group]="c" [id]="c" />
 						}
 					</div>
 				</button>
@@ -111,7 +128,7 @@
 						[attr.aria-pressed]="selected().includes(c)"
 						(click)="select(c)"
 					>
-						<level-face [id]="c" />
+						<level-face [attr.data-hand]="c" [id]="c" />
 					</button>
 				}
 			</div>

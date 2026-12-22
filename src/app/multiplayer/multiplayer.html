@@ -152,7 +152,7 @@
 		} @else if (v.status === 'finished') {
 			<section class="panel panel--wide">
 				<h1>
-					{{ v.winner === v.self.seat ? 'Gewonnen!' : winnerName() + ' gewinnt' }}
+					{{ v.winner === v.self.seat ? 'Gewonnen! · ' + v.self.name : winnerName() + ' gewinnt' }}
 				</h1>
 				<p class="lead">Runde {{ v.roundNumber }} im Raum {{ v.code }} ist vorbei.</p>
 
@@ -213,10 +213,10 @@
 				}
 			</div>
 
-			<section class="opponents" aria-label="Mitspielende">
+			<section class="opponents" [attr.data-round]="v.roundNumber" [attr.data-turn]="v.currentPlayer" [attr.data-self]="v.self.seat" aria-label="Mitspielende">
 				@for (player of opponents(); track player.seat) {
 					<article
-						class="opponent"
+						class="opponent" [attr.data-seat]="player.seat" [attr.data-count]="player.cardCount"
 						[class.opponent--active]="player.isCurrent"
 						[class.opponent--tres]="player.cardCount === 1"
 					>
@@ -249,7 +249,7 @@
 						[attr.aria-label]="deckAriaLabel()"
 						(click)="clickDeck()"
 					>
-						<app-card [card]="cardBack" [faceDown]="true" />
+						<app-card data-deck [card]="cardBack" [faceDown]="true" />
 						<span class="deck__count">{{ v.deckCount }}</span>
 					</button>
 				</div>
@@ -260,7 +260,7 @@
 						<div class="discard" [attr.data-active-color]="v.activeColor">
 							@for (card of [top]; track card.id) {
 								<div class="discard__card">
-									<app-card [card]="card" />
+									<app-card [attr.data-pile]="card.id" [card]="card" />
 								</div>
 							}
 							@if (v.pendingDraw > 0) {
@@ -371,7 +371,7 @@
 							[attr.aria-label]="cardAria(card)"
 							(click)="play(card)"
 						>
-							<app-card [card]="card" />
+							<app-card [attr.data-hand]="card.id" [card]="card" />
 							@if (isInPlayablePair(card.id)) {
 								<span class="hand__pair-badge" aria-hidden="true">2×</span>
 							}

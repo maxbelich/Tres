@@ -66,6 +66,8 @@ export interface Game {
 	turn: number;
 	round: number;
 	drawn: boolean;
+	drawNumber: number;
+	source?: 'take' | 'draw';
 	phase: 'play' | 'round' | 'over';
 	message: string;
 }
@@ -107,6 +109,7 @@ export function deal(names: string[], previous?: Game): Game {
 		turn: (round - 1) % names.length,
 		round,
 		drawn: false,
+		drawNumber: 0,
 		phase: 'play',
 		message: 'Die Karten sind verteilt.'
 	};
@@ -181,20 +184,17 @@ export function view(game: Game, me: number) {
 }
 export type Board = ReturnType<typeof view>;
 
+export function winners(players: Seat[]): string[] {
+	const finalists = players.filter((p) => p.level === 10 && p.groups.length);
+	const best = Math.min(...finalists.map((p) => p.points));
+	return finalists.filter((p) => p.points === best).map((p) => p.name);
+}
+
 function finish(game: Game) {
 	game.players.forEach((p, i) => (p.points += game.hands[i].reduce((sum, c) => sum + cost(c), 0)));
-	const finalists = game.players.filter((p) => p.level === 10 && p.groups.length);
-	game.phase = finalists.length ? 'over' : 'round';
-	if (finalists.length) {
-		const best = Math.min(...finalists.map((p) => p.points));
-		game.message =
-			'Sieg für ' +
-			finalists
-				.filter((p) => p.points === best)
-				.map((p) => p.name)
-				.join(' & ') +
-			'!';
-	}
+	const names = winners(game.players);
+	game.phase = names.length ? 'over' : 'round';
+	if (names.length) game.message = 'Sieg für ' + names.join(' & ') + '!';
 }
 
 // Mutate only after validating the entire action, including untrusted network input.
@@ -212,6 +212,8 @@ export function move(game: Game, me: number, m: Move): boolean {
 			hand.push(game.deck.pop()!);
 		} else return false;
 		game.drawn = true;
+		game.drawNumber++;
+		game.source = m.type;
 		game.message = p.name + ' hat gezogen.';
 		return true;
 	}

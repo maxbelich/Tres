@@ -190,10 +190,10 @@
 			}
 		</div>
 
-		<section class="opponents" aria-label="Gegner">
+		<section class="opponents" [attr.data-round]="roundNumber()" [attr.data-turn]="game.currentPlayer" data-self="0" aria-label="Gegner">
 			@for (opponent of opponents(); track opponent.id) {
 				<article
-					class="opponent"
+					class="opponent" [attr.data-seat]="opponent.id" [attr.data-count]="opponent.hand.length"
 					[class.opponent--active]="game.currentPlayer === opponent.id"
 					[class.opponent--tres]="opponent.hand.length === 1"
 				>
@@ -228,7 +228,7 @@
 					[attr.aria-label]="deckAriaLabel()"
 					(click)="clickDeck()"
 				>
-					<app-card [card]="cardBack" [faceDown]="true" />
+					<app-card data-deck [card]="cardBack" [faceDown]="true" />
 					<span class="deck__count">{{ deckCount() }}</span>
 				</button>
 			</div>
@@ -239,7 +239,7 @@
 					<div class="discard" [attr.data-active-color]="game.activeColor">
 						@for (card of [topCard]; track card.id) {
 							<div class="discard__card">
-								<app-card [card]="card" />
+								<app-card [attr.data-pile]="card.id" [card]="card" />
 							</div>
 						}
 						@if (pendingDraw() > 0) {
@@ -346,7 +346,7 @@
 						[attr.aria-label]="handCardAria(card)"
 						(click)="play(card.id)"
 					>
-						<app-card [card]="card" />
+						<app-card [attr.data-hand]="card.id" [card]="card" />
 						@if (isInPlayablePair(card.id)) {
 							<span class="hand__pair-badge" aria-hidden="true">2×</span>
 						}

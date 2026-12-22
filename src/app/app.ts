@@ -1,3 +1,4 @@
+import { cardFlights } from './shared/card-flights';
 import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { CardComponent } from './card/card';
 import { RulesDialogComponent } from './rules-dialog/rules-dialog';
@@ -223,6 +224,7 @@ export class App {
 	});
 
 	constructor() {
+		cardFlights();
 		if (this.multiplayer.resume() || this.multiplayer.inviteCode() !== null) {
 			this.showMultiplayer.set(true);
 		}

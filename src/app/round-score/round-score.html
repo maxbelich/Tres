@@ -1,4 +1,5 @@
 @if (roundScore(); as score) {
+	<app-celebration [attr.data-win]="score.winner" />
 	<section class="score-box" aria-label="Punktewertung">
 		<div class="score-hero">
 			<span class="score-hero__delta">+{{ score.points }} Punkte</span>

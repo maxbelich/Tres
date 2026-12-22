@@ -1,3 +1,4 @@
+import { Celebration } from '../shared/celebration';
 import { Component, computed, input } from '@angular/core';
 import {
 	Card,
@@ -19,6 +20,7 @@ export interface ScoreRow {
 
 @Component({
 	selector: 'app-round-score',
+	imports: [Celebration],
 	templateUrl: './round-score.html',
 	styleUrl: './round-score.scss'
 })
