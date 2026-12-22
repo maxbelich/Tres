@@ -9,6 +9,7 @@ export interface Race {
 	turn: number;
 	die: number;
 	pending: boolean;
+	failedRolls: number;
 	opening: number[];
 	rolls: number[];
 	lastRoller: number | null;
@@ -35,6 +36,7 @@ export function start(players: number): Race {
 		turn: 0,
 		die: 0,
 		pending: false,
+		failedRolls: 0,
 		opening: Array.from({ length: players }, (_, i) => i),
 		rolls: Array(players).fill(0),
 		lastRoller: null,
@@ -52,6 +54,17 @@ export function square(r: Race, id: number, pos = r.positions[id]) {
 	return (corner(seat(id), r.positions.length / 4) * 10 + pos) % finish;
 }
 
+// A gap further up the goal lane means a pawn can still move on a suitable roll.
+export function rollLimit(r: Race) {
+	const own = r.positions.slice(4 * r.turn, 4 * r.turn + 4);
+	if (r.opening.length || !own.includes(-1)) return 1;
+	return own.some(
+		(pos) => pos >= 0 && (pos < finish || (pos < finish + 3 && !own.includes(pos + 1)))
+	)
+		? 1
+		: 3;
+}
+
 // Positions 0–39 are relative to the crew's start. Only these are shared.
 // 40–43 are private berths. A pawn may pass occupied berths, but never share one.
 export function moves(r: Race) {
@@ -64,19 +77,25 @@ export function moves(r: Race) {
 		if (pos < 0 && r.die !== 6) continue;
 		const end = pos < 0 ? 0 : pos + r.die;
 		if (end > finish + 3 || own.includes(end)) continue;
-		const target = square(r, id, end);
-		const hit = target < 0 ? -1 : r.positions.findIndex((_, i) => square(r, i) === target);
+		const occupant = (pos: number) => {
+			const target = square(r, id, pos);
+			return target < 0 ? -1 : r.positions.findIndex((_, i) => i !== id && square(r, i) === target);
+		};
+		let hit = occupant(end);
 		const steps = Array.from({ length: end - pos }, (_, i) => pos + i + 1);
+		// Position zero is always the occupant's own protected start. Passing it is allowed.
+		if (hit >= 0 && r.positions[hit] === 0) {
+			steps.push(end - 1);
+			hit = occupant(end - 1);
+			if (hit >= 0 && seat(hit) === r.turn) continue;
+		}
 		result.push({ id, steps, hit });
-	}
-	if (r.die !== 6 && own.includes(-1)) {
-		const clear = result.find((m) => r.positions[m.id] === 0);
-		if (clear) return [clear];
 	}
 	return result;
 }
 
 function advance(r: Race) {
+	r.failedRolls = 0;
 	r.pending = false;
 	if (r.die === 6 && !r.order.includes(r.turn)) {
 		r.message += ' Noch ein Wurf!';
@@ -123,18 +142,17 @@ export function apply(r: Race, event: Event) {
 		r.pending = true;
 		const choices = moves(r);
 		if (!choices.length) {
-			r.message = 'Kein Zug möglich.';
-			advance(r);
+			r.pending = false;
+			if (++r.failedRolls < rollLimit(r)) {
+				r.message = 'Keine Sechs. Würfle noch einmal.';
+			} else {
+				r.message = r.failedRolls === 3 ? 'Drei Versuche ohne Sechs.' : 'Kein Zug möglich.';
+				advance(r);
+			}
 		} else if (choices.every((m) => r.positions[m.id] < 0))
 			r.message = 'Bring eine Figur an den Start.';
 		else if (choices.some((m) => r.positions[m.id] < 0))
 			r.message = 'Ziehe sechs Felder oder hole eine Figur heraus.';
-		else if (
-			r.die !== 6 &&
-			r.positions[choices[0].id] === 0 &&
-			r.positions.slice(r.turn * 4, r.turn * 4 + 4).includes(-1)
-		)
-			r.message = 'Mach das Startfeld frei.';
 		else r.message = 'Wähle eine leuchtende Figur.';
 		return true;
 	}
@@ -160,6 +178,8 @@ export function apply(r: Race, event: Event) {
 				: end === 0
 					? 'Auf ins Rennen!'
 					: 'Zug beendet.';
+	if (m.steps.length > r.die)
+		r.message = 'Schutzzone! Ein Feld zurück.' + (m.hit >= 0 ? ' Treffer auf dem Rückfeld!' : '');
 	if (missed)
 		r.message = 'Schlag verpasst! Figur ' + ((missed.id % 4) + 1) + ' muss zurück ins Haus.';
 	if (r.positions.every((p, i) => seat(i) !== r.turn || p >= finish)) {

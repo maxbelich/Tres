@@ -12,6 +12,7 @@ import {
 	moves,
 	play,
 	Race,
+	rollLimit,
 	seat,
 	square,
 	start
@@ -58,6 +59,7 @@ export class Island implements OnDestroy {
 	readonly palette = palette;
 	readonly colors = colors;
 	readonly finish = finish;
+	readonly rollLimit = rollLimit;
 	readonly seat = seat;
 	readonly track = Array.from({ length: finish }, (_, i) => {
 		const side = Math.floor(i / 10),

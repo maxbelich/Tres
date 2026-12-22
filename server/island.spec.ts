@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, bot, finish, moves, play, square, start } from '../shared/game/island';
+import { apply, bot, finish, moves, play, rollLimit, square, start } from '../shared/game/island';
 import { IslandRooms } from './island';
 
 describe('Inselrennen', () => {
@@ -21,7 +21,7 @@ describe('Inselrennen', () => {
 		expect(r.turn).toBe(2);
 		expect(r.pending).toBe(false);
 	});
-	it('clears the starting space, launches on six and grants repeat rolls', () => {
+	it('allows leaving a pawn on the starting space and grants repeat rolls', () => {
 		const r = game();
 		apply(r, { type: 'roll', value: 6 });
 		expect(moves(r).map((m) => m.id)).toEqual([0, 1, 2, 3]);
@@ -36,7 +36,7 @@ describe('Inselrennen', () => {
 		expect(moves(r).map((m) => m.id)).toEqual([0, 1, 2, 3]);
 		apply(r, { type: 'move', id: 3 });
 		apply(r, { type: 'roll', value: 3 });
-		expect(moves(r).map((m) => m.id)).toEqual([3]);
+		expect(moves(r).map((m) => m.id)).toEqual([0, 3]);
 	});
 	it('offers both entry and six steps, keeping the bonus roll for either choice', () => {
 		const r = game();
@@ -74,12 +74,62 @@ describe('Inselrennen', () => {
 		apply(r, { type: 'roll', value: 3 });
 		expect(moves(r).map((m) => m.id)).toEqual([1]);
 	});
-	it('passes after one unsuccessful roll and cannot enter on one', () => {
+	it('passes only after three misses and resets the counter', () => {
 		const r = game();
-		r.positions[0] = -1;
-		apply(r, { type: 'roll', value: 1 });
+		for (const value of [1, 2, 3]) {
+			apply(r, { type: 'roll', value });
+			expect(r.pending).toBe(false);
+			expect(r.turn).toBe(value === 3 ? 1 : 0);
+			expect(r.failedRolls).toBe(value % 3);
+		}
+	});
+	it('allows entry on the third roll and preserves the bonus', () => {
+		const r = game();
+		for (const value of [1, 5, 6]) apply(r, { type: 'roll', value });
+		expect(moves(r)).toHaveLength(4);
+		apply(r, { type: 'move', id: 2 });
+		expect(r.turn).toBe(0);
+		expect(r.failedRolls).toBe(0);
+		expect(rollLimit(r)).toBe(1);
+	});
+	it('counts mobile goal pawns but not a full end of the lane', () => {
+		const r = game();
+		r.positions[0] = 42;
+		expect(rollLimit(r)).toBe(1);
+		apply(r, { type: 'roll', value: 2 });
 		expect(r.turn).toBe(1);
-		expect(play(r, 0, { type: 'roll' })).toBeNull();
+		r.turn = 0;
+		r.positions[1] = 43;
+		expect(rollLimit(r)).toBe(3);
+	});
+	it('bounces off a protected start without a capture or hammer', () => {
+		const r = game();
+		r.positions = [17, 4, -1, -1, 0, -1, -1, -1];
+		apply(r, { type: 'roll', value: 3 });
+		expect(moves(r)[0]).toEqual({ id: 0, steps: [18, 19, 20, 19], hit: -1 });
+		apply(r, { type: 'move', id: 0 });
+		expect(r.positions[0]).toBe(19);
+		expect(r.positions[4]).toBe(0);
+		expect(r.penalty).toBeNull();
+	});
+	it('allows bouncing back to the original field on a one and passing on a two', () => {
+		const r = game();
+		r.positions[0] = 19;
+		r.positions[4] = 0;
+		apply(r, { type: 'roll', value: 1 });
+		expect(moves(r)[0].steps).toEqual([20, 19]);
+		r.die = 2;
+		expect(moves(r)[0].steps).toEqual([20, 21]);
+	});
+	it('respects occupied rebound fields', () => {
+		const r = game();
+		r.positions = [17, 19, -1, -1, 0, -1, -1, -1];
+		apply(r, { type: 'roll', value: 3 });
+		expect(moves(r).map((m) => m.id)).toEqual([1]);
+		r.positions[1] = -1;
+		r.positions[5] = 39;
+		apply(r, { type: 'move', id: 0 });
+		expect(r.positions).toEqual([19, -1, -1, -1, 0, -1, -1, -1]);
 	});
 	it('captures an opponent occupying the start on entry', () => {
 		const r = game();
@@ -120,13 +170,14 @@ describe('Inselrennen', () => {
 		expect(r.penalty).toBeNull();
 		expect(r.positions).toEqual([4, 23, 33, 8, -1, 6, 0, -1]);
 	});
-	it('never punishes a capture forbidden by the obligation to clear the start', () => {
+	it('allows a capture while staying protected', () => {
 		const r = game();
 		r.positions = [0, 23, -1, -1, -1, 6, 0, -1];
 		apply(r, { type: 'roll', value: 3 });
-		apply(r, { type: 'move', id: 0 });
+		apply(r, { type: 'move', id: 1 });
 		expect(r.penalty).toBeNull();
-		expect(r.positions[1]).toBe(23);
+		expect(r.positions[0]).toBe(0);
+		expect(r.positions[5]).toBe(-1);
 	});
 	it('allows jumping over a goal pawn, forbids stacking and overshooting', () => {
 		const r = game();

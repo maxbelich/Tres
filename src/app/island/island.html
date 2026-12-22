@@ -204,6 +204,9 @@
 							@if (r.lastRoller !== null) {
 								<p class="last">{{ name(r.lastRoller) }} · {{ r.die }} gewürfelt</p>
 							}
+							@if (!r.pending && rollLimit(r) === 3) {
+								<strong>Versuch {{ r.failedRolls + 1 }} von 3</strong>
+							}
 							<p>{{ hero() || r.message }}</p>
 						</div>
 					</section>
@@ -257,8 +260,8 @@
 				<small>2 – 4 Personen</small>
 				<h2>Auf zum Leuchtturm!</h2>
 				<p>
-					Bring deine vier Figuren über die Inselstege ins Ziel. Bei einer Sechs entscheidest du,
-					ob du weiterziehst oder Verstärkung holst.
+					Bring deine vier Figuren über die Inselstege ins Ziel. Bei einer Sechs entscheidest du, ob
+					du weiterziehst oder Verstärkung holst.
 				</p>
 				<div class="options">
 					@for (item of choices; track item) {
@@ -334,14 +337,19 @@
 			den Beginn. Die höchste Zahl gewinnt, bei Gleichstand würfeln die Beteiligten erneut.
 		</p>
 		<p>
-			Ziehe eine leuchtende Figur im Uhrzeigersinn um alle gewürfelten Augen. Besetzte Felder zählen
-			mit. Gibt es keinen legalen Zug, verfällt der Zug.
+			Hast du nur Figuren im Haus oder unbewegliche Figuren im Ziel, hast du bis zu drei Versuche
+			für eine Sechs. Kann eine Figur auf der Bahn oder im Ziel noch vorrücken, hast du einen
+			Versuch. Ziehe im Uhrzeigersinn und zähle besetzte Felder mit.
 		</p>
 		<p>
-			Bei einer Sechs kannst du eine Figur sechs Felder weiterziehen oder eine aus dem Haus auf
-			dein Startfeld setzen. Steht dort eine eigene Figur, kannst du nur weiterziehen.
-			Nach einer Sechs würfelst du erneut. Bei allen anderen Würfen musst du das Startfeld
-			nach Möglichkeit freimachen, solange noch Figuren im Haus warten.
+			Bei einer Sechs darfst du sechs Felder ziehen oder eine Figur aus dem Haus auf den eigenen
+			Startpfeil setzen. Danach würfelst du erneut. Eine eigene Figur darf auf dem Start bleiben.
+			Solange sie dort steht, kann keine weitere Figur heraus.
+		</p>
+		<p>
+			Nur auf deinem eigenen Startpfeil bist du geschützt. Andere dürfen vorbeiziehen. Wer auf
+			deiner geschützten Figur landet, geht ein Feld zurück. Dort gelten die normalen Regeln. Eine
+			andere eigene Figur blockiert diesen Zug, eine fremde wird geschlagen.
 		</p>
 		<p>
 			Auf einem Feld darf nur eine Figur stehen. Landest du auf einer fremden Figur, kehrt sie in
