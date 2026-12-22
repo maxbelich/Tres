@@ -20,6 +20,8 @@ function snapshot(root: HTMLElement, round: HTMLElement) {
 	);
 	const pile = root.querySelector<HTMLElement>('[data-pile]')!;
 	return {
+		bout: round.dataset['durak'],
+		taker: round.dataset['taker'],
 		round: round.dataset['round'],
 		turn: round.dataset['turn']!,
 		self: round.dataset['self'],
@@ -103,6 +105,36 @@ function fly(from: Spot, to: Spot, face: Spot, delay = 0, hideTarget = false) {
 }
 
 function transition(old: Table, now: Table) {
+	if (now.bout !== undefined) {
+		const cleared = old.bout !== now.bout || (old.groups.size > 0 && !now.groups.size);
+		const taker = now.taker ? now.seats.get(now.taker) : undefined;
+		let delay = 0;
+		for (const [id, card] of now.hand) {
+			if (!old.hand.has(id)) {
+				const source = old.groups.get(id) ?? old.deck;
+				fly(source, card, card, Math.min(delay++ * 48, 300), true);
+			}
+		}
+		for (const [id, card] of now.groups) {
+			if (old.groups.has(id)) continue;
+			const source = old.hand.get(id) ?? old.seats.get(old.turn);
+			if (source) fly(source, card, card, 0, true);
+		}
+		if (cleared) {
+			for (const [id, card] of old.groups) {
+				if (!now.hand.has(id)) fly(card, taker ?? now.pile, card, 60);
+			}
+			for (const [id, card] of old.hand) {
+				if (!now.hand.has(id)) fly(card, taker ?? now.pile, card);
+			}
+			for (const [id, seat] of now.seats) {
+				if (id === now.self || id === now.taker) continue;
+				const gain = seat.count - (old.seats.get(id)?.count ?? seat.count);
+				for (let i = 0; i < gain; i++) fly(old.deck, seat, old.deck, 100 + i * 45);
+			}
+		}
+		return;
+	}
 	const took = now.draw !== old.draw && now.source === 'take';
 	const actor = old.seats.get(old.turn);
 	const opponent = old.turn !== old.self;

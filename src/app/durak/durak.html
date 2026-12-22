@@ -1,0 +1,277 @@
+<main style="--cloth: url('durak.jpg')">
+	<header>
+		@if (board() || room()) {
+			<button [disabled]="busy()" (click)="leave()">← Verlassen</button>
+		} @else {
+			<a href="./">← Max’ Games</a>
+		}
+		<h1>Durak <span>· Дурак</span></h1>
+		<button (click)="rules.showModal()">Spielregeln</button>
+	</header>
+	@if (error()) {
+		<p role="alert">{{ error() }}</p>
+	}
+	@if (board(); as b) {
+		@let active = b.turn === b.me && b.phase === 'play' && !busy();
+		<div class="salon">
+			<section
+				class="players"
+				[attr.data-round]="b.match"
+				[attr.data-turn]="b.turn"
+				[attr.data-self]="b.me"
+				[attr.data-durak]="b.bout"
+				[attr.data-taker]="b.lastTaker"
+			>
+				@for (name of b.names; track $index) {
+					<div
+						[class.current]="b.phase === 'play' && $index === b.turn"
+						[attr.data-seat]="$index"
+						[attr.data-count]="b.counts[$index]"
+					>
+						<strong>{{ name }}{{ room() && b.me === $index ? ' (du)' : '' }}</strong>
+						<span
+							>{{ b.counts[$index] }} Karten ·
+							{{
+								b.phase === 'over'
+									? b.loser === $index
+										? 'Durak'
+										: 'Frei'
+									: !b.stock && !b.counts[$index] && $index !== b.defender
+										? 'Fertig'
+										: $index === b.defender
+											? 'Abwehr'
+											: $index === b.attacker
+												? 'Angriff'
+												: 'Einwurf'
+							}}</span
+						>
+					</div>
+				}
+			</section>
+			<div class="felt">
+				<div class="meta">
+					<span>Angriff {{ b.bout }}</span
+					><strong>Trumpf {{ suits[b.trump] }} {{ suitNames[b.trump] }}</strong
+					><span>{{ b.pairs.length }} / {{ b.limit }}</span>
+				</div>
+				<div class="table">
+					<div class="stock">
+						<div class="pack">
+							@if (b.stock) {
+								<durak-card class="trump" [id]="b.indicator" />
+							}
+							<durak-card data-deck [class.empty]="b.stock < 2" [id]="-1" />
+							@if (!b.stock) {
+								<b>∅</b>
+							}
+						</div>
+						<small>Stapel · {{ b.stock }}</small>
+					</div>
+					<div class="pairs">
+						@for (pair of b.pairs; track pair.attack) {
+							<div class="pair">
+								<durak-card [attr.data-group]="pair.attack" [id]="pair.attack" />
+								@if (pair.cover !== undefined) {
+									<durak-card class="cover" [attr.data-group]="pair.cover" [id]="pair.cover" />
+								}
+							</div>
+						} @empty {
+							<div class="center">
+								<span>✦</span>
+								{{
+									b.phase === 'over'
+										? 'Partie beendet'
+										: b.names[b.attacker] + ' → ' + b.names[b.defender]
+								}}
+							</div>
+						}
+					</div>
+					<div class="out">
+						<durak-card data-pile="out" [class.empty]="!b.discarded" [id]="-1" /><small
+							>Aus · {{ b.discarded }}</small
+						>
+					</div>
+				</div>
+				<p class="message">{{ b.message }}</p>
+			</div>
+			@if (b.phase === 'over') {
+				<section class="panel">
+					@if (b.loser === null) {
+						<h2>Unentschieden</h2>
+						<p>Alle sind ihre Karten los.</p>
+					} @else {
+						@if (b.loser !== b.me) {
+							<app-celebration
+								title="Geschafft"
+								[winner]="room() ? b.names[b.me] : 'Du bist durch!'"
+							/>
+						}
+						<h2>
+							{{ b.loser === b.me ? 'Du bist der Durak.' : b.names[b.loser] + ' ist der Durak.' }}
+						</h2>
+					}
+					@if (!b.me) {
+						<button class="gold" [disabled]="busy()" (click)="rematch()">Revanche</button>
+					} @else {
+						<p>Warte auf {{ b.names[0] }}.</p>
+					}
+				</section>
+			} @else {
+				<div class="actions" aria-live="polite">
+					<strong>{{ instruction() }}</strong>
+					@if (active && b.turn === b.defender) {
+						<button class="gold" (click)="act({ type: 'take' })">Aufnehmen</button>
+					} @else if (active && b.pairs.length) {
+						<button class="gold" (click)="act({ type: 'pass' })">Passen</button>
+					}
+				</div>
+			}
+			<section class="panel cards">
+				<div class="meta">
+					<strong>Deine Hand · {{ b.hand.length }}</strong
+					><span>{{ room() ? 'Raum ' + room()!.code : 'Solo' }} · Partie {{ b.match }}</span>
+				</div>
+				<div class="hand">
+					@for (c of hand(); track c) {
+						<button
+							[class.trumpHand]="suit(c) === b.trump"
+							[disabled]="!active || !choices().includes(c)"
+							(click)="act({ type: 'play', card: c })"
+						>
+							<durak-card [attr.data-hand]="c" [id]="c" />
+						</button>
+					} @empty {
+						<p>
+							{{ !b.stock ? 'Du hast keine Karten mehr.' : 'Du ziehst nach dem Angriff nach.' }}
+						</p>
+					}
+				</div>
+			</section>
+		</div>
+		@if (b.last.length) {
+			<details class="panel">
+				<summary>
+					Letzter Angriff ·
+					{{ b.lastTaker === null ? 'Abgewehrt' : b.names[b.lastTaker] + ' hat aufgenommen' }}
+				</summary>
+				<div class="pairs">
+					@for (pair of b.last; track pair.attack) {
+						<div class="pair">
+							<durak-card [id]="pair.attack" />
+							@if (pair.cover !== undefined) {
+								<durak-card class="cover" [id]="pair.cover" />
+							}
+						</div>
+					}
+				</div>
+			</details>
+		}
+	} @else if (room(); as v) {
+		<section class="panel setup">
+			<small>Dein Raum</small>
+			<h2>{{ v.code }}</h2>
+			<p>Teile den Code oder die Adresse dieser Seite.</p>
+			@for (name of v.names; track name) {
+				<p>{{ name }} {{ $index === 0 ? '· Gastgeber' : '' }}</p>
+			}
+			@if (!v.me) {
+				<label>Erster Angriff · Kartenlimit</label>
+				<div class="row">
+					@for (n of [5, 6]; track n) {
+						<button [attr.aria-pressed]="limit() === n" (click)="limit.set(n)">{{ n }}</button>
+					}
+				</div>
+				<button class="gold" [disabled]="busy() || v.names.length < 2" (click)="send('start')">
+					Partie starten
+				</button>
+			} @else {
+				<p>Warte auf {{ v.names[0] }}.</p>
+			}
+		</section>
+	} @else {
+		<section class="setup panel">
+			<div class="fan" aria-hidden="true">
+				<durak-card [id]="25" /><durak-card [id]="-1" /><durak-card [id]="35" />
+			</div>
+			<small>Подкидной дурак</small>
+			<h2>Wer bleibt auf den Karten sitzen?</h2>
+			<p>
+				Greife an, wehre ab und lege passende Werte nach. Wer zuletzt noch Karten hat, ist der
+				Durak.
+			</p>
+		</section>
+		<div class="modes">
+			<section class="panel">
+				<h2>Solo</h2>
+				<label>Gegner</label>
+				<div class="row">
+					@for (n of [1, 2, 3, 4, 5]; track n) {
+						<button [attr.aria-pressed]="bots() === n" (click)="bots.set(n)">{{ n }}</button>
+					}
+				</div>
+				<label>Erster Angriff · Kartenlimit</label>
+				<div class="row">
+					@for (n of [5, 6]; track n) {
+						<button [attr.aria-pressed]="limit() === n" (click)="limit.set(n)">{{ n }}</button>
+					}
+				</div>
+				<button [disabled]="busy()" class="gold" (click)="solo()">Solo starten</button>
+			</section>
+			<section class="panel">
+				<h2>Mehrspieler</h2>
+				<input #username placeholder="Dein Name" aria-label="Dein Name" maxlength="20" />
+				<button class="gold" [disabled]="busy()" (click)="send('create', username.value)">
+					Raum erstellen
+				</button>
+				<input
+					#invite
+					placeholder="Raumcode"
+					aria-label="Raumcode"
+					maxlength="6"
+					[value]="code()"
+				/>
+				<button [disabled]="busy()" (click)="send('join', username.value, invite.value)">
+					Beitreten
+				</button>
+				@if (busy()) {
+					<p>Verbinde mit dem Server …</p>
+				}
+			</section>
+		</div>
+	}
+	<dialog #rules>
+		<h2>Durak · Einwurf</h2>
+		<p>
+			2–6 Personen spielen einzeln mit 36 Karten. Die Reihenfolge ist 6, 7, 8, 9, 10, Bube, Dame,
+			König, Ass. Alle erhalten sechs Karten. Die offene Karte unter dem Stapel bestimmt den Trumpf
+			und wird zuletzt gezogen. Zu sechst bestimmt die letzte ausgeteilte Karte den Trumpf. Die
+			goldene Markierung unten kennzeichnet deine Trumpfkarten.
+		</p>
+		<p>
+			Wer den kleinsten ausgeteilten Trumpf hält, beginnt mit einer beliebigen Karte. Die nächste
+			Person im Uhrzeigersinn verteidigt. Eine höhere Karte derselben Farbe oder ein Trumpf schlägt
+			den Angriff. Gegen Trumpf hilft nur ein höherer Trumpf.
+		</p>
+		<p>
+			Nach jeder Abwehr darf zuerst die angreifende Person nachlegen, danach die anderen reihum. Der
+			Wert muss schon auf dem Tisch liegen, auch Abwehrkarten zählen. Jede Karte wird einzeln
+			gespielt. Weitergeben ist ausgeschlossen.
+		</p>
+		<p>
+			Das Limit für den ersten Angriff ist wählbar. Danach sind es höchstens sechs Angriffskarten
+			und nie mehr als die Anzahl der Handkarten der Verteidigung zu Beginn des Angriffs.
+		</p>
+		<p>
+			Wer aufnimmt, bekommt alle Tischkarten, auch die eigenen Abwehrkarten. Die anderen dürfen noch
+			nachlegen. Danach greift die nächste Person nach der Verteidigung an. Passen nach
+			erfolgreicher Abwehr alle, kommen die Karten aus dem Spiel und die Verteidigung greift an.
+		</p>
+		<p>
+			Zuerst füllt der Hauptangreifer auf sechs Karten auf, dann die weiteren Angreifer im
+			Uhrzeigersinn, zuletzt die Verteidigung. Ist der Stapel leer, scheiden Personen ohne Karten
+			aus. Wer zuletzt noch Karten hat, ist der Durak. Sind alle Hände leer, endet die Partie
+			unentschieden. Bei der Revanche beginnt die Person nach dem Durak.
+		</p>
+		<button class="gold" (click)="rules.close()">Verstanden</button>
+	</dialog>
+</main>

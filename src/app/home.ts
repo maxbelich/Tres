@@ -1,9 +1,10 @@
+import { DurakCard } from './durak/face';
 import { Component } from '@angular/core';
 import { CardComponent } from './card/card';
 import { Face } from './level/face';
 @Component({
 	selector: 'app-root',
-	imports: [CardComponent, Face],
+	imports: [CardComponent, Face, DurakCard],
 	template: ` <main>
 		<header><span>✦</span> Max’ Games</header>
 		<h1>Was spielen wir?</h1>
@@ -35,6 +36,18 @@ import { Face } from './level/face';
 				<h2>Inselrennen</h2>
 				<p>Würfle eine Sechs und bring deine vier Figuren als Erstes ins Ziel.</p>
 				<strong>Inselrennen spielen <span>→</span></strong>
+			</a>
+			<a href="?game=durak">
+				<div aria-hidden="true">
+					<durak-card [id]="25" /><durak-card [id]="35" /><durak-card [id]="-1" />
+				</div>
+				<small>2 – 6 Personen</small>
+				<h2>Durak</h2>
+				<p>
+					Greife an, decke mit Trumpf und werde deine Karten los, bevor du als Letzter übrig
+					bleibst.
+				</p>
+				<strong>Durak spielen <span>→</span></strong>
 			</a>
 		</section>
 	</main>`,

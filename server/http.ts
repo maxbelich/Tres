@@ -1,3 +1,4 @@
+import { DurakRooms } from './durak';
 import { IslandRooms } from './island';
 import { IncomingMessage, Server, ServerResponse, createServer } from 'node:http';
 import { HttpError, RoomRegistry } from './rooms';
@@ -6,15 +7,22 @@ import { CardColor } from '../shared/game/cards';
 
 import { LevelRooms } from './level';
 
+interface Endpoint {
+	request(body: Record<string, unknown>, token: string): unknown;
+}
 const MAX_BODY_BYTES = 64 * 1024;
 
 export function createApp(registry: RoomRegistry, allowedOrigins: readonly string[]): Server {
 	const islands = new IslandRooms();
-	const levels = new LevelRooms();
+	const tables = new Map<string, Endpoint>([
+		['/api/level10', new LevelRooms()],
+		['/api/island', islands],
+		['/api/durak', new DurakRooms()]
+	]);
 	const origins = new Set(allowedOrigins);
 
 	return createServer((request, response) => {
-		handle(registry, levels, islands, origins, request, response).catch((error: unknown) => {
+		handle(registry, tables, origins, request, response).catch((error: unknown) => {
 			if (error instanceof HttpError) {
 				sendJson(response, error.status, { error: error.message, code: error.code });
 				return;
@@ -27,8 +35,7 @@ export function createApp(registry: RoomRegistry, allowedOrigins: readonly strin
 
 async function handle(
 	registry: RoomRegistry,
-	levels: LevelRooms,
-	islands: IslandRooms,
+	tables: Map<string, Endpoint>,
 	origins: Set<string>,
 	request: IncomingMessage,
 	response: ServerResponse
@@ -52,14 +59,18 @@ async function handle(
 	const path = url.pathname;
 
 	if (request.method === 'GET' && path === '/api/health') {
-		sendJson(response, 200, { ok: true, games: ['tres', 'level10', 'island'] });
+		sendJson(response, 200, { ok: true, games: ['tres', 'level10', 'island', 'durak'] });
 		return;
 	}
 
-	if (request.method === 'POST' && (path === '/api/level10' || path === '/api/island')) {
-		const rooms = path === '/api/island' ? islands : levels;
+	const rooms = tables.get(path);
+	if (request.method === 'POST' && rooms) {
 		const token = request.headers['x-player-token'];
-		sendJson(response, 200, rooms.request(await readJson(request), typeof token === 'string' ? token : ''));
+		sendJson(
+			response,
+			200,
+			rooms.request(await readJson(request), typeof token === 'string' ? token : '')
+		);
 		return;
 	}
 
@@ -78,15 +89,15 @@ async function handle(
 	if (request.method === 'GET' && stateMatch) {
 		const headerToken = request.headers['x-player-token'];
 		const token =
-			(typeof headerToken === 'string' ? headerToken : null) ??
-			url.searchParams.get('token') ??
-			'';
+			(typeof headerToken === 'string' ? headerToken : null) ?? url.searchParams.get('token') ?? '';
 		const view = registry.view(stateMatch[1].toUpperCase(), token);
 		sendJson(response, 200, { view });
 		return;
 	}
 
-	const actionMatch = path.match(/^\/api\/rooms\/([A-Za-z0-9]{5})\/(join|start|rematch|action|leave)$/);
+	const actionMatch = path.match(
+		/^\/api\/rooms\/([A-Za-z0-9]{5})\/(join|start|rematch|action|leave)$/
+	);
 	if (request.method === 'POST' && actionMatch) {
 		const code = actionMatch[1].toUpperCase();
 		const route = actionMatch[2];
