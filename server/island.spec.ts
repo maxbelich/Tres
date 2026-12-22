@@ -8,11 +8,11 @@ describe('Inselrennen', () => {
 		r.opening = [];
 		return r;
 	}
-	it('starts with one pawn on each start and three at home, rolls off ties', () => {
+	it('starts all four pawns at home and rolls off ties', () => {
 		const r = start(3);
-		expect(r.positions).toEqual([0, -1, -1, -1, 0, -1, -1, -1, 0, -1, -1, -1]);
-		expect(square(r, 4)).toBe(10);
-		expect(square(start(2), 4)).toBe(20);
+		expect(r.positions).toEqual(Array(12).fill(-1));
+		expect(square(r, 4, 0)).toBe(10);
+		expect(square(start(2), 4, 0)).toBe(20);
 		for (const value of [5, 3, 5]) apply(r, { type: 'roll', value });
 		expect(r.opening).toEqual([0, 2]);
 		expect(play(r, 1, { type: 'roll' })).toBeNull();
@@ -23,6 +23,10 @@ describe('Inselrennen', () => {
 	});
 	it('clears the starting space, launches on six and grants repeat rolls', () => {
 		const r = game();
+		apply(r, { type: 'roll', value: 6 });
+		expect(moves(r).map((m) => m.id)).toEqual([0, 1, 2, 3]);
+		apply(r, { type: 'move', id: 0 });
+		expect(r.positions[0]).toBe(0);
 		apply(r, { type: 'roll', value: 6 });
 		expect(moves(r).map((m) => m.id)).toEqual([0]);
 		expect(apply(r, { type: 'roll', value: 2 })).toBe(false);
@@ -36,6 +40,7 @@ describe('Inselrennen', () => {
 	});
 	it('allows another pawn to move if the start cannot be cleared', () => {
 		const r = game();
+		r.positions[0] = 0;
 		r.positions[1] = 3;
 		apply(r, { type: 'roll', value: 3 });
 		expect(moves(r).map((m) => m.id)).toEqual([1]);
@@ -66,6 +71,33 @@ describe('Inselrennen', () => {
 		]);
 		apply(r, { type: 'move', id: 0 });
 		expect(r.positions).toEqual([4, 8, -1, -1, -1, 22, -1, -1]);
+	});
+	it('penalizes only the furthest eligible pawn, leaving the chosen move intact', () => {
+		const r = game();
+		r.positions = [1, 23, 33, 8, 24, 6, 0, -1];
+		apply(r, { type: 'roll', value: 3 });
+		expect(moves(r).map((m) => m.hit)).toEqual([4, 5, -1, -1]);
+		expect(bot(r)).toEqual({ type: 'move', id: 1 });
+		apply(r, { type: 'move', id: 3 });
+		expect(r.positions).toEqual([1, -1, 33, 11, 24, 6, 0, -1]);
+		expect(r.penalty).toBe(1);
+		expect(r.turn).toBe(1);
+	});
+	it('accepts either available capture without a penalty', () => {
+		const r = game();
+		r.positions = [1, 23, 33, 8, 24, 6, 0, -1];
+		apply(r, { type: 'roll', value: 3 });
+		apply(r, { type: 'move', id: 0 });
+		expect(r.penalty).toBeNull();
+		expect(r.positions).toEqual([4, 23, 33, 8, -1, 6, 0, -1]);
+	});
+	it('never punishes a capture forbidden by the obligation to clear the start', () => {
+		const r = game();
+		r.positions = [0, 23, -1, -1, -1, 6, 0, -1];
+		apply(r, { type: 'roll', value: 3 });
+		apply(r, { type: 'move', id: 0 });
+		expect(r.penalty).toBeNull();
+		expect(r.positions[1]).toBe(23);
 	});
 	it('allows jumping over a goal pawn, forbids stacking and overshooting', () => {
 		const r = game();

@@ -12,6 +12,7 @@ export interface Race {
 	opening: number[];
 	rolls: number[];
 	lastRoller: number | null;
+	penalty: number | null;
 	order: number[];
 	winner: number | null;
 	message: string;
@@ -30,13 +31,14 @@ export interface IslandView {
 
 export function start(players: number): Race {
 	return {
-		positions: Array.from({ length: players * 4 }, (_, i) => (i % 4 === 0 ? 0 : -1)),
+		positions: Array(players * 4).fill(-1),
 		turn: 0,
 		die: 0,
 		pending: false,
 		opening: Array.from({ length: players }, (_, i) => i),
 		rolls: Array(players).fill(0),
 		lastRoller: null,
+		penalty: null,
 		order: [],
 		winner: null,
 		message: 'Der höchste Wurf beginnt.'
@@ -112,6 +114,7 @@ export function apply(r: Race, event: Event) {
 	if (event.type === 'roll') {
 		if (r.pending || !Number.isInteger(event.value) || event.value < 1 || event.value > 6)
 			return false;
+		r.penalty = null;
 		r.die = event.value;
 		r.lastRoller = r.turn;
 		if (r.opening.length) {
@@ -134,8 +137,16 @@ export function apply(r: Race, event: Event) {
 		return true;
 	}
 	if (event.type !== 'move') return false;
-	const m = moves(r).find((x) => x.id === event.id);
+	const choices = moves(r);
+	const m = choices.find((x) => x.id === event.id);
 	if (!m) return false;
+	// Compare progress before moving. Only a legal capture can trigger a penalty.
+	const missed =
+		m.hit >= 0
+			? undefined
+			: choices.filter((c) => c.hit >= 0).sort((a, b) => r.positions[b.id] - r.positions[a.id])[0];
+	r.penalty = missed?.id ?? null;
+	if (missed) r.positions[missed.id] = -1;
 	const end = m.steps.at(-1)!;
 	r.positions[m.id] = end;
 	if (m.hit >= 0) r.positions[m.hit] = -1;
@@ -147,6 +158,8 @@ export function apply(r: Race, event: Event) {
 				: end === 0
 					? 'Auf ins Rennen!'
 					: 'Zug beendet.';
+	if (missed)
+		r.message = 'Schlag verpasst! Figur ' + ((missed.id % 4) + 1) + ' muss zurück ins Haus.';
 	if (r.positions.every((p, i) => seat(i) !== r.turn || p >= finish)) {
 		r.order.push(r.turn);
 		r.message = 'Platz ' + r.order.length + ' ist vergeben.';
@@ -173,7 +186,7 @@ export function bot(r: Race): Action {
 	if (!r.pending) return { type: 'roll' };
 	const priority = (m: ReturnType<typeof moves>[number]) =>
 		(m.steps.at(-1)! >= finish ? 100 : 0) +
-		(m.hit >= 0 ? 60 : 0) +
+		(m.hit >= 0 ? 200 : 0) +
 		(r.positions[m.id] < 0 ? 20 : 0) +
 		m.steps.at(-1)!;
 	return { type: 'move', id: moves(r).sort((a, b) => priority(b) - priority(a))[0].id };

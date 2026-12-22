@@ -408,19 +408,6 @@ dialog::backdrop {
 .dock.dark {
 	color: #ffd789;
 }
-.target {
-	position: absolute;
-	width: 7.45%;
-	aspect-ratio: 1;
-	transform: translate(-50%, -50%);
-	border-radius: 50%;
-	border: 0.52cqw solid white;
-	box-shadow:
-		0 0 1.2cqw #fff,
-		inset 0 0 0 0.32cqw #14604a;
-	pointer-events: none;
-	z-index: 4;
-}
 .tray:before {
 	content: '';
 	position: absolute;
@@ -453,4 +440,29 @@ dialog::backdrop {
 	.options .gold {
 		margin-top: 0;
 	}
+}
+
+.hammer {
+	position: absolute;
+	width: 18%;
+	aspect-ratio: 1;
+	z-index: 30;
+	pointer-events: none;
+	visibility: hidden;
+	transform: translate(-25%, -89%);
+	transform-origin: 25% 89%;
+}
+.mallet {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	filter: drop-shadow(0.4cqw 0.65cqw 0.25cqw #1c130a80);
+	transform-origin: 91% 40%;
+}
+.impact {
+	position: absolute;
+	left: 1%;
+	top: 58%;
+	width: 48%;
+	opacity: 0;
 }

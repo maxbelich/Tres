@@ -104,11 +104,6 @@ export class Island implements OnDestroy {
 		);
 	});
 	readonly legal = computed(() => (this.myTurn() ? moves(this.race()!) : []));
-	readonly targets = computed(() => {
-		const r = this.race();
-		if (!r) return [];
-		return this.legal().map((m) => ({ ...this.place(r, m.id, m.steps.at(-1)!), id: m.id }));
-	});
 	readonly pieces = computed(() => {
 		const r = this.race() ?? start(this.crew().length);
 		return r.positions.map((pos, id) => ({
@@ -219,6 +214,69 @@ export class Island implements OnDestroy {
 		const el = this.host.querySelector<HTMLElement>(selector);
 		if (!el || this.reduced()) return;
 		await el.animate(frames, { duration, easing: 'linear' }).finished.catch(() => {});
+	}
+	private async strike(before: Race, after: Race, id: number) {
+		const hammer = this.host.querySelector<HTMLElement>('.hammer')!;
+		const point = this.place(before, id, before.positions[id]);
+		const flip = parseFloat(point.left) > 50 ? -1 : 1;
+		Object.assign(hammer.style, point, {
+			visibility: 'visible',
+			transform: 'translate(-25%,-89%) scaleX(' + flip + ')'
+		});
+		const target = '[data-piece="' + id + '"]';
+		this.hero.set('Schlag verpasst!');
+		try {
+			await Promise.all([
+				this.animate(
+					'.mallet',
+					[
+						{ transform: 'rotate(60deg) translateY(-30%)', opacity: 0 },
+						{ transform: 'rotate(52deg)', opacity: 1, offset: 0.26, easing: 'ease-in' },
+						{ transform: 'rotate(0)', offset: 0.49, easing: 'ease-out' },
+						{ transform: 'rotate(16deg)', offset: 0.64 },
+						{ transform: 'rotate(24deg) translateY(-30%)', opacity: 0 }
+					],
+					900
+				),
+				this.animate(
+					'.impact',
+					[
+						{ opacity: 0, transform: 'scale(.1)' },
+						{ opacity: 0, transform: 'scale(.1)', offset: 0.47 },
+						{ opacity: 1, transform: 'scale(1.45)', offset: 0.54 },
+						{ opacity: 0, transform: 'scale(2.2)', offset: 0.8 },
+						{ opacity: 0 }
+					],
+					900
+				),
+				this.animate(
+					target,
+					[
+						{ offset: 0, opacity: 1 },
+						{ offset: 0.48, transform: 'translate(-50%,-68%)', opacity: 1 },
+						{ offset: 0.54, transform: 'translate(-50%,-32%) scale(1.4,.28)', opacity: 1 },
+						{
+							offset: 0.69,
+							transform: 'translate(-50%,-58%) rotate(28deg) scale(.88,.9)',
+							opacity: 1
+						},
+						{ offset: 1, transform: 'translate(-50%,0) rotate(90deg) scale(.35)', opacity: 0 }
+					],
+					900
+				)
+			]);
+		} finally {
+			hammer.style.visibility = 'hidden';
+		}
+		this.race.set(after);
+		await this.animate(
+			target,
+			[
+				{ opacity: 0, transform: 'translate(-50%,-140%) scale(.6)' },
+				{ opacity: 1, transform: 'translate(-50%,-68%)' }
+			],
+			320
+		);
 	}
 	private async replay(event: Event) {
 		const r = this.race()!;
@@ -333,7 +391,15 @@ export class Island implements OnDestroy {
 					],
 					300
 				);
-			} else await moving;
+			} else {
+				await moving;
+				if (next.penalty !== null && !this.reduced()) {
+					const intermediate = structuredClone(r);
+					intermediate.positions[m.id] = pos;
+					this.race.set(intermediate);
+					await this.strike(r, next, next.penalty);
+				}
+			}
 		}
 		this.hero.set('');
 		this.race.set(next);

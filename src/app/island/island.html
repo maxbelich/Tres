@@ -85,14 +85,41 @@
 					⚑
 				</div>
 			}
-			@for (target of targets(); track target.id) {
-				<span
-					class="target"
-					aria-hidden="true"
-					[style.left]="target.left"
-					[style.top]="target.top"
-				></span>
-			}
+			<div class="hammer" aria-hidden="true">
+				<svg viewBox="0 0 100 100" class="mallet">
+					<defs>
+						<linearGradient id="oak" x2="0" y2="1">
+							<stop stop-color="#ffe4a1" />
+							<stop offset=".36" stop-color="#dc853a" />
+							<stop offset="1" stop-color="#723014" />
+						</linearGradient>
+						<linearGradient id="steel">
+							<stop stop-color="#384455" />
+							<stop offset=".28" stop-color="#d4e6f4" />
+							<stop offset=".58" stop-color="#71849a" />
+							<stop offset="1" stop-color="#273242" />
+						</linearGradient>
+					</defs>
+					<g transform="rotate(-12 25 58)" stroke="#452516" stroke-width="1.7">
+						<rect x="22" y="46" width="73" height="13" rx="5" fill="url(#oak)" />
+						<path d="M70 46l-4 13m11-13-4 13m11-13-4 13m11-13-4 13" stroke-width="3" />
+						<rect x="35" y="43" width="12" height="19" rx="3" fill="#ffc553" />
+						<rect x="10" y="26" width="30" height="53" rx="5" fill="url(#steel)" />
+						<rect x="7" y="23" width="36" height="10" rx="3" fill="#ffd367" />
+						<rect x="7" y="72" width="36" height="10" rx="3" fill="#ffd367" />
+						<circle cx="25" cy="52" r="7" fill="#ffcc58" />
+						<circle cx="24" cy="50" r="2" fill="#fffada" stroke="none" />
+					</g>
+				</svg>
+				<svg class="impact" viewBox="0 0 100 100">
+					<path
+						d="M50 2L58 34 85 11 67 41 98 50 66 57 87 86 57 67 50 98 43 67 13 87 34 57 2 50 33 42 13 13 43 34Z"
+						fill="#ffda40"
+						stroke="#fff9cd"
+						stroke-width="3"
+					/>
+				</svg>
+			</div>
 			@for (p of pieces(); track p.id) {
 				<button
 					class="piece"
@@ -197,15 +224,6 @@
 									(click)="act({ type: 'move', id: m.id })"
 								>
 									Figur {{ (m.id % 4) + 1 }}
-									{{
-										m.hit >= 0
-											? '· Treffer'
-											: m.steps.at(-1)! >= finish
-												? '· Ziel'
-												: r.positions[m.id] < 0
-													? '· Start'
-													: ''
-									}}
 								</button>
 							}
 						</div>
@@ -312,12 +330,12 @@
 	<dialog #rules>
 		<h2>So spielt ihr</h2>
 		<p>
-			Eine Figur steht schon auf dem Startpfeil, drei warten im Hafen. Ihr würfelt zuerst um den
-			Beginn. Die höchste Zahl gewinnt, bei Gleichstand würfeln die Beteiligten erneut.
+			Alle vier Figuren starten im Haus. Nur mit einer Sechs kommst du heraus. Ihr würfelt zuerst um
+			den Beginn. Die höchste Zahl gewinnt, bei Gleichstand würfeln die Beteiligten erneut.
 		</p>
 		<p>
-			Ziehe eine leuchtende Figur im Uhrzeigersinn um alle gewürfelten Augen. Weiße Ringe zeigen die
-			Ziele. Besetzte Felder zählen mit. Gibt es keinen legalen Zug, verfällt der Zug.
+			Ziehe eine leuchtende Figur im Uhrzeigersinn um alle gewürfelten Augen. Besetzte Felder zählen
+			mit. Gibt es keinen legalen Zug, verfällt der Zug.
 		</p>
 		<p>
 			Solange Figuren im Hafen warten, musst du den eigenen Start freimachen, sobald das möglich
@@ -327,7 +345,9 @@
 		</p>
 		<p>
 			Auf einem Feld darf nur eine Figur stehen. Landest du auf einer fremden Figur, kehrt sie in
-			ihren Hafen zurück. Du darfst stattdessen einen anderen erlaubten Zug wählen.
+			ihr Haus zurück. Es gilt Schlagzwang. Übersiehst du eine erlaubte Schlagchance, bleibt dein
+			Zug bestehen. Der Hammer schickt diejenige deiner Figuren zurück ins Haus, die hätte schlagen
+			können und auf ihrem Weg am weitesten gekommen ist.
 		</p>
 		<p>
 			Nach dem Rundkurs zählst du in deiner eigenen Zielreihe weiter. Du darfst auch dort Figuren
