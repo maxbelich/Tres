@@ -33,10 +33,39 @@ describe('Inselrennen', () => {
 		apply(r, { type: 'move', id: 0 });
 		expect(r.turn).toBe(0);
 		apply(r, { type: 'roll', value: 6 });
-		expect(moves(r).map((m) => m.id)).toEqual([1, 2, 3]);
+		expect(moves(r).map((m) => m.id)).toEqual([0, 1, 2, 3]);
 		apply(r, { type: 'move', id: 3 });
 		apply(r, { type: 'roll', value: 3 });
 		expect(moves(r).map((m) => m.id)).toEqual([3]);
+	});
+	it('offers both entry and six steps, keeping the bonus roll for either choice', () => {
+		const r = game();
+		r.positions[0] = 9;
+		apply(r, { type: 'roll', value: 6 });
+		const other = structuredClone(r);
+		expect(apply(r, { type: 'move', id: 0 })).toBe(true);
+		expect(r.positions.slice(0, 4)).toEqual([15, -1, -1, -1]);
+		expect(apply(other, { type: 'move', id: 1 })).toBe(true);
+		expect(other.positions.slice(0, 4)).toEqual([9, 0, -1, -1]);
+		expect([r.turn, other.turn]).toEqual([0, 0]);
+	});
+	it('allows any legal six-step move when the start is occupied', () => {
+		const r = game();
+		r.positions[0] = 0;
+		r.positions[1] = 9;
+		apply(r, { type: 'roll', value: 6 });
+		expect(moves(r).map((m) => m.id)).toEqual([0, 1]);
+		expect(apply(r, { type: 'move', id: 2 })).toBe(false);
+	});
+	it('penalizes a missed capture when choosing entry instead of moving six', () => {
+		const r = game();
+		r.positions[0] = 9;
+		r.positions[4] = 35;
+		apply(r, { type: 'roll', value: 6 });
+		apply(r, { type: 'move', id: 1 });
+		expect(r.penalty).toBe(0);
+		expect(r.positions.slice(0, 4)).toEqual([-1, 0, -1, -1]);
+		expect(r.turn).toBe(0);
 	});
 	it('allows another pawn to move if the start cannot be cleared', () => {
 		const r = game();

@@ -69,10 +69,9 @@ export function moves(r: Race) {
 		const steps = Array.from({ length: end - pos }, (_, i) => pos + i + 1);
 		result.push({ id, steps, hit });
 	}
-	if (own.includes(-1)) {
+	if (r.die !== 6 && own.includes(-1)) {
 		const clear = result.find((m) => r.positions[m.id] === 0);
 		if (clear) return [clear];
-		if (r.die === 6 && !own.includes(0)) return result.filter((m) => r.positions[m.id] === -1);
 	}
 	return result;
 }
@@ -128,7 +127,10 @@ export function apply(r: Race, event: Event) {
 			advance(r);
 		} else if (choices.every((m) => r.positions[m.id] < 0))
 			r.message = 'Bring eine Figur an den Start.';
+		else if (choices.some((m) => r.positions[m.id] < 0))
+			r.message = 'Ziehe sechs Felder oder hole eine Figur heraus.';
 		else if (
+			r.die !== 6 &&
 			r.positions[choices[0].id] === 0 &&
 			r.positions.slice(r.turn * 4, r.turn * 4 + 4).includes(-1)
 		)
