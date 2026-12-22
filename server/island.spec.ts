@@ -3,47 +3,97 @@ import { apply, bot, finish, moves, play, square, start } from '../shared/game/i
 import { IslandRooms } from './island';
 
 describe('Inselrennen', () => {
-	it('places two crews on opposite sides and lets a six launch with another turn', () => {
-		const r = start(2);
-		expect(square(r, 3, 0)).toBe(16);
-		expect(apply(r, { type: 'roll', value: 6 })).toBe(true);
-		expect(moves(r)).toHaveLength(3);
-		expect(apply(r, { type: 'roll', value: 1 })).toBe(false);
-		expect(play(r, 0, { type: 'move', id: 0 })).toBeTruthy();
-		expect(r.turn).toBe(0);
-		apply(r, { type: 'roll', value: 1 });
-		expect(moves(r).map((m) => m.id)).toEqual([0]);
-	});
-	it('grants three attempts with no pawn on the track', () => {
+	function game(n = 2) {
+		const r = start(n);
+		r.opening = [];
+		return r;
+	}
+	it('starts with one pawn on each start and three at home, rolls off ties', () => {
 		const r = start(3);
-		for (let i = 0; i < 3; i++) apply(r, { type: 'roll', value: 2 });
-		expect(r.turn).toBe(1);
-		expect(r.attempts).toBe(0);
-		expect(play(r, 0, { type: 'roll' })).toBeNull();
+		expect(r.positions).toEqual([0, -1, -1, -1, 0, -1, -1, -1, 0, -1, -1, -1]);
+		expect(square(r, 4)).toBe(10);
+		expect(square(start(2), 4)).toBe(20);
+		for (const value of [5, 3, 5]) apply(r, { type: 'roll', value });
+		expect(r.opening).toEqual([0, 2]);
+		expect(play(r, 1, { type: 'roll' })).toBeNull();
+		for (const value of [2, 3]) apply(r, { type: 'roll', value });
+		expect(r.opening).toEqual([]);
+		expect(r.turn).toBe(2);
+		expect(r.pending).toBe(false);
 	});
-	it('hops through the boost and only captures at the final landing', () => {
-		const r = start(2);
-		r.positions = [1, -1, -1, 22, 18, -1];
-		apply(r, { type: 'roll', value: 3 });
-		expect(moves(r)).toEqual([{ id: 0, steps: [2, 3, 4, 5, 6], hit: 3 }]);
+	it('clears the starting space, launches on six and grants repeat rolls', () => {
+		const r = game();
+		apply(r, { type: 'roll', value: 6 });
+		expect(moves(r).map((m) => m.id)).toEqual([0]);
+		expect(apply(r, { type: 'roll', value: 2 })).toBe(false);
 		apply(r, { type: 'move', id: 0 });
-		expect(r.positions).toEqual([6, -1, -1, -1, 18, -1]);
+		expect(r.turn).toBe(0);
+		apply(r, { type: 'roll', value: 6 });
+		expect(moves(r).map((m) => m.id)).toEqual([1, 2, 3]);
+		apply(r, { type: 'move', id: 3 });
+		apply(r, { type: 'roll', value: 3 });
+		expect(moves(r).map((m) => m.id)).toEqual([3]);
 	});
-	it('requires the exact last step, protects finished pieces and ends the match', () => {
-		const r = start(2);
-		r.positions = [finish, finish, 31, -1, -1, -1];
-		apply(r, { type: 'roll', value: 4 });
-		expect(r.turn).toBe(1);
-		r.turn = 0;
+	it('allows another pawn to move if the start cannot be cleared', () => {
+		const r = game();
+		r.positions[1] = 3;
+		apply(r, { type: 'roll', value: 3 });
+		expect(moves(r).map((m) => m.id)).toEqual([1]);
+	});
+	it('passes after one unsuccessful roll and cannot enter on one', () => {
+		const r = game();
+		r.positions[0] = -1;
 		apply(r, { type: 'roll', value: 1 });
-		expect(moves(r).map((m) => m.id)).toEqual([2]);
-		apply(r, { type: 'move', id: 2 });
-		expect(r.winner).toBe(0);
+		expect(r.turn).toBe(1);
 		expect(play(r, 0, { type: 'roll' })).toBeNull();
+	});
+	it('captures an opponent occupying the start on entry', () => {
+		const r = game();
+		r.positions[0] = -1;
+		r.positions[4] = 20;
+		apply(r, { type: 'roll', value: 6 });
+		apply(r, { type: 'move', id: 2 });
+		expect(r.positions[2]).toBe(0);
+		expect(r.positions[4]).toBe(-1);
+	});
+	it('passes occupied spaces and gives a choice about hitting', () => {
+		const r = game();
+		r.positions = [1, 8, -1, -1, 24, 22, -1, -1];
+		apply(r, { type: 'roll', value: 3 });
+		expect(moves(r)).toEqual([
+			{ id: 0, steps: [2, 3, 4], hit: 4 },
+			{ id: 1, steps: [9, 10, 11], hit: -1 }
+		]);
+		apply(r, { type: 'move', id: 0 });
+		expect(r.positions).toEqual([4, 8, -1, -1, -1, 22, -1, -1]);
+	});
+	it('allows jumping over a goal pawn, forbids stacking and overshooting', () => {
+		const r = game();
+		r.positions = [39, 40, 42, 43, 0, -1, -1, -1];
+		apply(r, { type: 'roll', value: 2 });
+		expect(moves(r)).toEqual([{ id: 0, steps: [finish, 41], hit: -1 }]);
+		apply(r, { type: 'move', id: 0 });
+		expect(r.winner).toBe(0);
+		expect(r.order).toEqual([0, 1]);
+		expect(play(r, 0, { type: 'roll' })).toBeNull();
+	});
+	it('continues for places, skipping finishers even after six', () => {
+		const r = game(3);
+		r.positions.splice(0, 8, 37, 40, 41, 42, 39, 41, 42, 43);
+		apply(r, { type: 'roll', value: 6 });
+		apply(r, { type: 'move', id: 0 });
+		expect(r.turn).toBe(1);
+		expect(r.order).toEqual([0]);
+		expect(r.winner).toBeNull();
+		apply(r, { type: 'roll', value: 1 });
+		apply(r, { type: 'move', id: 4 });
+		expect(r.order).toEqual([0, 1, 2]);
+		expect(r.winner).toBe(0);
 	});
 	it('chooses a legal bot move', () => {
-		const r = start(4);
-		r.positions[1] = 30;
+		const r = game(4);
+		r.positions[0] = 4;
+		r.positions[1] = 38;
 		apply(r, { type: 'roll', value: 2 });
 		expect(bot(r)).toEqual({ type: 'move', id: 1 });
 	});

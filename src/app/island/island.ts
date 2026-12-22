@@ -6,7 +6,6 @@ import {
 	colors,
 	corner,
 	Crew,
-	current,
 	Event,
 	finish,
 	IslandView,
@@ -30,13 +29,23 @@ const palette = [
 	'#903adb',
 	'#ff55af'
 ];
-const angle = (i: number) => Math.PI * (1.25 + i / 16);
-function point(i: number, radius = 38) {
-	return {
-		left: 50 + radius * Math.cos(angle(i)) + '%',
-		top: 50 + radius * Math.sin(angle(i)) + '%'
-	};
+// Rotate one ten-step arm around the central die to form the shared route.
+function point(corner: number, x: number, y: number) {
+	for (let i = 0; i < corner; i++) [x, y] = [10 - y, x];
+	return { left: 7 + 8.6 * x + '%', top: 7 + 8.6 * y + '%' };
 }
+const arm = [
+	[0, 4],
+	[1, 4],
+	[2, 4],
+	[3, 4],
+	[4, 4],
+	[4, 3],
+	[4, 2],
+	[4, 1],
+	[4, 0],
+	[5, 0]
+];
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 @Component({
@@ -50,11 +59,13 @@ export class Island implements OnDestroy {
 	readonly colors = colors;
 	readonly finish = finish;
 	readonly seat = seat;
-	readonly track = Array.from({ length: finish }, (_, i) => ({
-		...point(i),
-		boost: current(i),
-		heading: (angle(i) * 180) / Math.PI + 90
-	}));
+	readonly track = Array.from({ length: finish }, (_, i) => {
+		const side = Math.floor(i / 10),
+			n = i % 10;
+		const [x, y] = arm[n];
+		return { ...point(side, x, y), heading: side * 90 + (n >= 4 && n < 8 ? -90 : 0) };
+	});
+	readonly outline = this.track.map((p) => parseFloat(p.left) + ',' + parseFloat(p.top)).join(' ');
 	readonly faces = ['5', '19', '159', '1379', '13579', '134679'];
 	readonly rotations = [
 		[0, 0],
@@ -66,8 +77,8 @@ export class Island implements OnDestroy {
 	];
 	readonly mode = signal<'Solo' | 'Lokal' | 'Online'>('Solo');
 	readonly choices = ['Solo', 'Lokal', 'Online'] as const;
-	readonly count = signal(2);
-	readonly chosen = signal([0, 4, 1, 5]);
+	readonly count = signal(4);
+	readonly chosen = signal([4, 1, 0, 5]);
 	readonly players = signal<Crew[]>([]);
 	readonly race = signal<Race | null>(null);
 	readonly room = signal<IslandView | null>(null);
@@ -115,12 +126,12 @@ export class Island implements OnDestroy {
 					.map((color) => ({ color, name: colors[color] }))
 	);
 	readonly starts = computed(() =>
-		this.crew().map((p, i) => ({ ...p, index: corner(i, this.crew().length) * 8 }))
+		this.crew().map((p, i) => ({ ...p, index: corner(i, this.crew().length) * 10 }))
 	);
 	readonly docks = computed(() =>
 		this.crew().flatMap((p, i) =>
-			[0, 1, 2].map((n) => ({
-				...point(corner(i, this.crew().length) * 8 + (n - 1) * 1.55, 24),
+			[0, 1, 2, 3].map((n) => ({
+				...point(corner(i, this.crew().length), 1 + n, 5),
 				color: p.color
 			}))
 		)
@@ -148,17 +159,22 @@ export class Island implements OnDestroy {
 		list[index] = color;
 		this.chosen.set(list);
 	}
+	home(total: number, id: number) {
+		return point(
+			corner(seat(id), total),
+			0.15 + (id % 2) * 1.12,
+			0.15 + (Math.floor(id / 2) % 2) * 1.12
+		);
+	}
 	place(r: Race, id: number, pos: number) {
-		const c = corner(seat(id), r.positions.length / 3);
-		if (pos < 0) {
-			const x = [6, 13, 20][id % 3];
-			return { left: (c === 0 || c === 3 ? x : 100 - x) + '%', top: (c < 2 ? 14 : 86) + '%' };
-		}
-		if (pos === finish) return point(c * 8 + ((id % 3) - 1) * 1.55, 24);
-		return point(square(r, id, pos));
+		const total = r.positions.length / 4;
+		if (pos < 0) return this.home(total, id);
+		if (pos >= finish) return point(corner(seat(id), total), 1 + pos - finish, 5);
+		const { left, top } = this.track[square(r, id, pos)];
+		return { left, top };
 	}
 	score(index: number) {
-		return this.race()!.positions.filter((v, i) => seat(i) === index && v === finish).length;
+		return this.race()!.positions.filter((v, i) => seat(i) === index && v >= finish).length;
 	}
 	name(i: number) {
 		return this.crew()[i].name;
@@ -241,9 +257,7 @@ export class Island implements OnDestroy {
 		} else {
 			const m = moves(r).find((x) => x.id === event.id)!;
 			const pawn = '[data-piece="' + m.id + '"]';
-			this.hero.set(
-				m.steps.length > r.die ? 'Rückenwind! +2' : 'Figur ' + ((m.id % 3) + 1) + ' zieht …'
-			);
+			this.hero.set('Figur ' + ((m.id % 4) + 1) + ' zieht …');
 			const hops: Keyframe[] = [];
 			let pos = r.positions[m.id];
 			for (const [i, target] of m.steps.entries()) {

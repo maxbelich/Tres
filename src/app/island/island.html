@@ -13,13 +13,54 @@
 	}
 	<div class="layout">
 		<section class="map" style="--island: url('insel.jpg')" aria-label="Inselkarte">
-			<div class="route"></div>
+			<svg class="route" viewBox="0 0 100 100" aria-hidden="true">
+				<polygon
+					[attr.points]="outline"
+					fill="none"
+					stroke="#432716"
+					stroke-width="8.1"
+					stroke-linejoin="round"
+				/>
+				<polygon
+					[attr.points]="outline"
+					fill="none"
+					stroke="#c6944f"
+					stroke-width="7.5"
+					stroke-linejoin="round"
+				/>
+				<polygon
+					[attr.points]="outline"
+					fill="none"
+					stroke="#ffdfa1"
+					stroke-dasharray=".29 .65"
+					stroke-width="7.2"
+					stroke-linejoin="round"
+				/>
+				<polygon
+					[attr.points]="outline"
+					fill="none"
+					stroke="#116065"
+					stroke-width="6.2"
+					stroke-linejoin="round"
+				/>
+			</svg>
+			@for (p of pieces(); track p.id) {
+				@let berth = home(crew().length, p.id);
+				<div
+					class="berth"
+					[style.left]="berth.left"
+					[style.top]="berth.top"
+					[style.--color]="tint(seat(p.id))"
+				>
+					⚓︎
+				</div>
+			}
 			@for (s of track; track $index) {
-				<div class="tile" [class.boost]="s.boost" [style.left]="s.left" [style.top]="s.top">
-					@if (s.boost) {
-						+2
-					} @else if ($index % 8 === 2 || $index % 8 === 6) {
+				<div class="tile" [style.left]="s.left" [style.top]="s.top">
+					@if ($index % 10 === 2 || $index % 10 === 6 || $index % 10 === 9) {
 						<span [style.transform]="'rotate(' + s.heading + 'deg)'">➜</span>
+					} @else if ($index % 10 === 4) {
+						<span class="star">✦</span>
 					}
 				</div>
 			}
@@ -65,14 +106,36 @@
 					[attr.aria-label]="
 						name(seat(p.id)) +
 						' · Figur ' +
-						((p.id % 3) + 1) +
+						((p.id % 4) + 1) +
 						' · ' +
-						(p.pos < 0 ? 'im Haus' : p.pos === finish ? 'im Ziel' : 'Feld ' + p.pos)
+						(p.pos < 0 ? 'im Haus' : p.pos >= finish ? 'im Ziel' : 'Feld ' + p.pos)
 					"
 				>
-					<span class="base"></span><span class="head">{{ (p.id % 3) + 1 }}</span>
+					<span class="base"></span><span class="head">{{ (p.id % 4) + 1 }}</span>
 				</button>
 			}
+			<div class="tray" role="img" [attr.aria-label]="'Würfel ' + die()">
+				<div class="toss">
+					<div class="cube" [style.transform]="rotation(die())">
+						@for (face of faces; track $index) {
+							<div
+								class="face"
+								[style.transform]="
+									'rotateX(' +
+									rotations[$index][0] +
+									'deg) rotateY(' +
+									rotations[$index][1] +
+									'deg) translateZ(var(--half))'
+								"
+							>
+								@for (n of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track n) {
+									<b [class.pip]="face.includes('' + n)"></b>
+								}
+							</div>
+						}
+					</div>
+				</div>
+			</div>
 		</section>
 		<aside>
 			@if (race(); as r) {
@@ -80,12 +143,20 @@
 					@for (p of players(); track $index) {
 						<div [class.active]="r.turn === $index" [style.--color]="palette[p.color]">
 							<i></i><strong>{{ p.name }}{{ room()?.me === $index ? ' (du)' : '' }}</strong
-							><span>{{ score($index) }} / 3</span>
+							><span>{{
+								r.opening.length
+									? r.rolls[$index] || '–'
+									: r.order.includes($index)
+										? r.order.indexOf($index) + 1 + '. Platz'
+										: score($index) + ' / 4'
+							}}</span>
 						</div>
 					}
 				</div>
+				@if (r.order.length) {
+					<app-celebration title="Sieg beim Inselrennen" [winner]="name(r.order[0])" />
+				}
 				@if (r.winner !== null) {
-					<app-celebration title="Sieg beim Inselrennen" [winner]="name(r.winner)" />
 					@if (!room()?.me) {
 						<button
 							class="gold"
@@ -99,32 +170,13 @@
 					}
 				} @else {
 					<section class="turn">
-						<div class="tray" role="img" [attr.aria-label]="'Würfel ' + die()">
-							<div class="toss">
-								<div class="cube" [style.transform]="rotation(die())">
-									@for (face of faces; track $index) {
-										<div
-											class="face"
-											[style.transform]="
-												'rotateX(' +
-												rotations[$index][0] +
-												'deg) rotateY(' +
-												rotations[$index][1] +
-												'deg) translateZ(var(--half))'
-											"
-										>
-											@for (n of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track n) {
-												<b [class.pip]="face.includes('' + n)"></b>
-											}
-										</div>
-									}
-								</div>
-							</div>
-						</div>
 						<div aria-live="polite">
 							<h2>
 								{{ mode() === 'Solo' && r.turn === 0 ? 'Du bist' : name(r.turn) + ' ist' }} dran
 							</h2>
+							@if (r.lastRoller !== null) {
+								<p class="last">{{ name(r.lastRoller) }} · {{ r.die }} gewürfelt</p>
+							}
 							<p>{{ hero() || r.message }}</p>
 						</div>
 					</section>
@@ -134,7 +186,7 @@
 							[disabled]="!myTurn() || r.pending"
 							(click)="act({ type: 'roll' })"
 						>
-							Würfeln
+							{{ r.opening.length ? 'Start auswürfeln' : 'Würfeln' }}
 						</button>
 					} @else if (myTurn()) {
 						<div class="options">
@@ -144,17 +196,15 @@
 									[disabled]="!myTurn()"
 									(click)="act({ type: 'move', id: m.id })"
 								>
-									Figur {{ (m.id % 3) + 1 }}
+									Figur {{ (m.id % 4) + 1 }}
 									{{
 										m.hit >= 0
 											? '· Treffer'
-											: m.steps.at(-1) === finish
+											: m.steps.at(-1)! >= finish
 												? '· Ziel'
 												: r.positions[m.id] < 0
 													? '· Start'
-													: m.steps.length > r.die
-														? '· +2'
-														: ''
+													: ''
 									}}
 								</button>
 							}
@@ -189,8 +239,8 @@
 				<small>2 – 4 Personen</small>
 				<h2>Auf zum Leuchtturm!</h2>
 				<p>
-					Bring deine drei Figuren einmal um die Insel. Nutze den Rückenwind und stoße deine Gegner
-					zurück ins Haus.
+					Bring deine vier Figuren über die Inselstege ins Ziel. Mit einer Sechs kommt Verstärkung
+					aus dem Hafen.
 				</p>
 				<div class="options">
 					@for (item of choices; track item) {
@@ -262,22 +312,27 @@
 	<dialog #rules>
 		<h2>So spielt ihr</h2>
 		<p>
-			Mit einer 1 oder 6 darf eine Figur aus dem Haus auf den gleichfarbigen Start. Alternativ
-			kannst du eine Figur auf dem Weg bewegen. Wenn alle übrigen Figuren im Haus sind, hast du bis
-			zu drei Würfe. Bei einer 6 würfelst du nach dem Zug erneut.
+			Eine Figur steht schon auf dem Startpfeil, drei warten im Hafen. Ihr würfelt zuerst um den
+			Beginn. Die höchste Zahl gewinnt, bei Gleichstand würfeln die Beteiligten erneut.
 		</p>
 		<p>
-			Tippe auf eine leuchtende Figur. Weiße Ringe markieren mögliche Ziele. Sie zieht im
-			Uhrzeigersinn. Landest du auf einem goldenen +2, bringt dich der Rückenwind zwei Felder
-			weiter. Nur das endgültige Feld zählt.
+			Ziehe eine leuchtende Figur im Uhrzeigersinn um alle gewürfelten Augen. Weiße Ringe zeigen die
+			Ziele. Besetzte Felder zählen mit. Gibt es keinen legalen Zug, verfällt der Zug.
 		</p>
 		<p>
-			Eigene Figuren darfst du überspringen, aber sie dürfen kein Feld teilen. Eine fremde Figur am
-			Ziel deines Zuges stößt du ins Haus zurück. Das gilt auch beim Start.
+			Solange Figuren im Hafen warten, musst du den eigenen Start freimachen, sobald das möglich
+			ist. Bei einer Sechs musst du eine Figur einsetzen, wenn dein Start frei oder von einer
+			fremden Figur besetzt ist. Bei eigener Figur auf dem Start ziehst du sie nach Möglichkeit
+			sechs Felder. Nach einer Sechs würfelst du erneut.
 		</p>
 		<p>
-			Nach 32 Schritten geht es mit genau passendem Wurf auf einen deiner drei geschützten
-			Flaggenplätze. Wer zuerst alle drei Figuren am Leuchtturm hat, gewinnt.
+			Auf einem Feld darf nur eine Figur stehen. Landest du auf einer fremden Figur, kehrt sie in
+			ihren Hafen zurück. Du darfst stattdessen einen anderen erlaubten Zug wählen.
+		</p>
+		<p>
+			Nach dem Rundkurs zählst du in deiner eigenen Zielreihe weiter. Du darfst auch dort Figuren
+			überspringen, aber nicht über das letzte Feld hinausziehen. Wer die vier Zielfelder zuerst
+			besetzt, gewinnt. Die übrigen spielen um die weiteren Plätze.
 		</p>
 		<button class="gold" (click)="rules.close()">Verstanden</button>
 	</dialog>

@@ -33,7 +33,7 @@ import { Face } from './level/face';
 				<div class="island" aria-hidden="true"><img src="insel.jpg" alt="" /></div>
 				<small>2 – 4 Personen</small>
 				<h2>Inselrennen</h2>
-				<p>Würfle, nutze den Rückenwind und bring deine drei Figuren zum Leuchtturm.</p>
+				<p>Würfle eine Sechs und bring deine vier Figuren als Erstes ins Ziel.</p>
 				<strong>Inselrennen spielen <span>→</span></strong>
 			</a>
 		</section>

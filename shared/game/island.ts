@@ -1,5 +1,5 @@
 export const colors = ['Grün', 'Blau', 'Schwarz', 'Weiß', 'Rot', 'Gelb', 'Lila', 'Pink'];
-export const finish = 32;
+export const finish = 40;
 export interface Crew {
 	name: string;
 	color: number;
@@ -9,7 +9,10 @@ export interface Race {
 	turn: number;
 	die: number;
 	pending: boolean;
-	attempts: number;
+	opening: number[];
+	rolls: number[];
+	lastRoller: number | null;
+	order: number[];
 	winner: number | null;
 	message: string;
 }
@@ -27,70 +30,107 @@ export interface IslandView {
 
 export function start(players: number): Race {
 	return {
-		positions: Array(players * 3).fill(-1),
+		positions: Array.from({ length: players * 4 }, (_, i) => (i % 4 === 0 ? 0 : -1)),
 		turn: 0,
 		die: 0,
 		pending: false,
-		attempts: 0,
+		opening: Array.from({ length: players }, (_, i) => i),
+		rolls: Array(players).fill(0),
+		lastRoller: null,
+		order: [],
 		winner: null,
-		message: 'Mit 1 oder 6 geht es los.'
+		message: 'Der höchste Wurf beginnt.'
 	};
 }
-export const seat = (id: number) => Math.floor(id / 3);
+export const seat = (id: number) => Math.floor(id / 4);
 export const corner = (player: number, total: number) => (total === 2 ? player * 2 : player);
-export const current = (square: number) => square % 8 === 4;
+
 export function square(r: Race, id: number, pos = r.positions[id]) {
 	if (pos < 0 || pos >= finish) return -1;
-	return (corner(seat(id), r.positions.length / 3) * 8 + pos) % finish;
+	return (corner(seat(id), r.positions.length / 4) * 10 + pos) % finish;
 }
 
-export function path(r: Race, id: number) {
-	const pos = r.positions[id];
-	if (pos === -1) return r.die === 1 || r.die === 6 ? [0] : [];
-	let end = pos + r.die;
-	if (end > finish) return [];
-	if (current(square(r, id, end))) end += 2;
-	return Array.from({ length: end - pos }, (_, i) => pos + i + 1);
-}
-
+// Positions 0–39 are relative to the crew's start. Only these are shared.
+// 40–43 are private berths. A pawn may pass occupied berths, but never share one.
 export function moves(r: Race) {
-	if (!r.pending || r.winner !== null) return [];
+	if (!r.pending || r.opening.length || r.winner !== null) return [];
 	const result: { id: number; steps: number[]; hit: number }[] = [];
-	for (let id = r.turn * 3; id < r.turn * 3 + 3; id++) {
-		const steps = path(r, id);
-		if (!steps.length) continue;
-		const target = square(r, id, steps.at(-1)!);
+	const first = r.turn * 4;
+	const own = r.positions.slice(first, first + 4);
+	for (let id = first; id < first + 4; id++) {
+		const pos = r.positions[id];
+		if (pos < 0 && r.die !== 6) continue;
+		const end = pos < 0 ? 0 : pos + r.die;
+		if (end > finish + 3 || own.includes(end)) continue;
+		const target = square(r, id, end);
 		const hit = target < 0 ? -1 : r.positions.findIndex((_, i) => square(r, i) === target);
-		if (hit < 0 || seat(hit) !== r.turn) result.push({ id, steps, hit });
+		const steps = Array.from({ length: end - pos }, (_, i) => pos + i + 1);
+		result.push({ id, steps, hit });
+	}
+	if (own.includes(-1)) {
+		const clear = result.find((m) => r.positions[m.id] === 0);
+		if (clear) return [clear];
+		if (r.die === 6 && !own.includes(0)) return result.filter((m) => r.positions[m.id] === -1);
 	}
 	return result;
 }
 
 function advance(r: Race) {
 	r.pending = false;
-	r.attempts = 0;
-	if (r.die !== 6) r.turn = (r.turn + 1) % (r.positions.length / 3);
+	if (r.die === 6 && !r.order.includes(r.turn)) {
+		r.message += ' Noch ein Wurf!';
+		return;
+	}
+	do {
+		r.turn = (r.turn + 1) % r.rolls.length;
+	} while (r.order.includes(r.turn));
 }
 
-// Only the server (or a local game) supplies the die. Clients can replay confirmed events.
+function openingRoll(r: Race) {
+	r.rolls[r.turn] = r.die;
+	const next = r.opening.find((i) => !r.rolls[i]);
+	if (next !== undefined) {
+		r.turn = next;
+		return;
+	}
+	const high = Math.max(...r.opening.map((i) => r.rolls[i]));
+	const leaders = r.opening.filter((i) => r.rolls[i] === high);
+	r.turn = leaders[0];
+	if (leaders.length === 1) {
+		r.opening = [];
+		r.message = 'Start ausgewürfelt! Jetzt beginnt das Rennen.';
+	} else {
+		r.opening = leaders;
+		for (const i of leaders) r.rolls[i] = 0;
+		r.message = 'Gleichstand! Die Führenden würfeln erneut.';
+	}
+}
+
+// Only the server (or a local game) supplies the die. Clients replay confirmed events.
 export function apply(r: Race, event: Event) {
 	if (r.winner !== null) return false;
 	if (event.type === 'roll') {
 		if (r.pending || !Number.isInteger(event.value) || event.value < 1 || event.value > 6)
 			return false;
 		r.die = event.value;
-		r.pending = true;
-		r.message = 'Wähle eine leuchtende Figur.';
-		if (!moves(r).length) {
-			r.pending = false;
-			const aboard = r.positions.some((pos, i) => seat(i) === r.turn && pos >= 0 && pos < finish);
-			if (!aboard && ++r.attempts < 3)
-				r.message = 'Noch ' + (3 - r.attempts) + ' Versuch' + (r.attempts === 1 ? 'e.' : '.');
-			else {
-				advance(r);
-				r.message = 'Kein Zug möglich.';
-			}
+		r.lastRoller = r.turn;
+		if (r.opening.length) {
+			openingRoll(r);
+			return true;
 		}
+		r.pending = true;
+		const choices = moves(r);
+		if (!choices.length) {
+			r.message = 'Kein Zug möglich.';
+			advance(r);
+		} else if (choices.every((m) => r.positions[m.id] < 0))
+			r.message = 'Bring eine Figur an den Start.';
+		else if (
+			r.positions[choices[0].id] === 0 &&
+			r.positions.slice(r.turn * 4, r.turn * 4 + 4).includes(-1)
+		)
+			r.message = 'Mach das Startfeld frei.';
+		else r.message = 'Wähle eine leuchtende Figur.';
 		return true;
 	}
 	if (event.type !== 'move') return false;
@@ -102,21 +142,22 @@ export function apply(r: Race, event: Event) {
 	r.message =
 		m.hit >= 0
 			? 'Treffer! Die andere Figur kehrt heim.'
-			: end === finish
+			: end >= finish
 				? 'Sicher im Ziel!'
-				: m.steps.length > r.die
-					? 'Rückenwind! Zwei Felder extra.'
-					: end === 0
-						? 'Auf ins Rennen!'
-						: 'Zug beendet.';
-	if (r.positions.every((p, i) => seat(i) !== r.turn || p === finish)) {
-		r.winner = r.turn;
-		r.pending = false;
-		r.message = 'Alle drei Figuren sind am Leuchtturm!';
-	} else {
-		advance(r);
-		if (r.die === 6) r.message += ' Noch ein Wurf!';
+				: end === 0
+					? 'Auf ins Rennen!'
+					: 'Zug beendet.';
+	if (r.positions.every((p, i) => seat(i) !== r.turn || p >= finish)) {
+		r.order.push(r.turn);
+		r.message = 'Platz ' + r.order.length + ' ist vergeben.';
+		if (r.order.length === r.rolls.length - 1) {
+			r.order.push(r.rolls.findIndex((_, i) => !r.order.includes(i)));
+			r.winner = r.order[0];
+			r.pending = false;
+			return true;
+		}
 	}
+	advance(r);
 	return true;
 }
 
@@ -131,7 +172,7 @@ export function play(r: Race, me: number, action: Action): Event | null {
 export function bot(r: Race): Action {
 	if (!r.pending) return { type: 'roll' };
 	const priority = (m: ReturnType<typeof moves>[number]) =>
-		(m.steps.at(-1) === finish ? 100 : 0) +
+		(m.steps.at(-1)! >= finish ? 100 : 0) +
 		(m.hit >= 0 ? 60 : 0) +
 		(r.positions[m.id] < 0 ? 20 : 0) +
 		m.steps.at(-1)!;

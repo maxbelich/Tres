@@ -103,54 +103,74 @@ button[aria-pressed='true'] {
 }
 .route {
 	position: absolute;
-	inset: 12%;
-	border-radius: 50%;
-	border: 0.7cqw solid #fff4ce90;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	filter: drop-shadow(0 0.55cqw 0.38cqw #032e33aa);
 }
 .tile,
-.dock {
+.dock,
+.berth {
 	position: absolute;
 	transform: translate(-50%, -50%);
 	display: grid;
 	place-items: center;
 	border-radius: 50%;
-	width: 5.7%;
+	width: 6.25%;
 	aspect-ratio: 1;
-	background: linear-gradient(145deg, #fffce4, #f2d394);
+	background: radial-gradient(circle at 38% 27%, #fffef1 14%, #fff6d6 63%, #e0b56d 83%);
 	box-shadow:
-		inset 0 0 0 0.28cqw #fff6cf,
-		0 0.42cqw #805734,
-		0 0.72cqw 0.92cqw #002943ac;
-	color: #89612f;
-	font: bold 3.2cqw system-ui;
+		inset 0 0 0 0.24cqw #ffeabc,
+		inset 0 0 0 0.43cqw #bd8846,
+		0 0.36cqw #73481f,
+		0 0.54cqw 0.6cqw #00294399;
+	color: #966739;
+	font: bold 3.2cqw/1 system-ui;
 }
 .tile span {
 	line-height: 1;
 }
-.boost {
-	background: linear-gradient(#fff098, #ffac21);
-	font-size: 2.55cqw;
-	color: #70420a;
+.tile .star {
+	font-size: 3.75cqw;
+	color: #c89239;
 }
-.start {
+.start,
+.dock,
+.berth {
 	color: #fff;
 	text-shadow:
-		0 1px 3px #000,
-		0 0 3px #000;
+		0 0 0.42cqw #000,
+		0 0.17cqw 0.3cqw #000;
+	background: linear-gradient(145deg, #fff3, transparent 58%, #0004), var(--color);
+	box-shadow:
+		inset 0 0 0 0.27cqw #fff4cb,
+		inset 0 0 0 0.5cqw #bd8846,
+		0 0.35cqw 0.15cqw #4a2d15,
+		0 0.52cqw 0.8cqw #062a31a6;
+}
+.start {
+	width: 6.9%;
+	font-size: 4cqw;
 }
 .dock {
-	width: 5.4%;
-	background: #082c3dd9;
-	border: 0.42cqw solid var(--color);
-	color: var(--color);
-	font-size: 3cqw;
-	box-shadow: 0 0.2cqw 0.7cqw #0008;
+	width: 6.3%;
+	font-size: 2.9cqw;
+}
+.berth {
+	width: 7.35%;
+	background: radial-gradient(#073d49 40%, var(--color) 46%, var(--color) 69%, #ffe8bc 71%);
+	color: #fff4d2;
+	font-size: 2.65cqw;
+}
+.last {
+	font-weight: bold;
+	color: var(--gold);
 }
 .piece {
 	position: absolute;
 	transform: translate(-50%, -68%);
-	width: 6.7%;
-	height: 8.6%;
+	width: 7.25%;
+	height: 9.2%;
 	min-height: 0;
 	border: 0;
 	padding: 0;
@@ -283,10 +303,15 @@ dialog::backdrop {
 	font-size: 1.4rem;
 }
 .tray {
-	--half: 27px;
+	--half: 3.37cqw;
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	z-index: 15;
+	pointer-events: none;
 	perspective: 480px;
-	margin: 0.7rem;
-	transform: rotate(-6deg);
+	margin: 0;
+	transform: translate(-50%, -50%) rotate(-5deg);
 }
 .toss,
 .cube,
@@ -381,11 +406,11 @@ dialog::backdrop {
 }
 
 .dock.dark {
-	background: #e8e2cd;
+	color: #ffd789;
 }
 .target {
 	position: absolute;
-	width: 6.5%;
+	width: 7.45%;
 	aspect-ratio: 1;
 	transform: translate(-50%, -50%);
 	border-radius: 50%;
@@ -403,4 +428,29 @@ dialog::backdrop {
 	background: #0007;
 	filter: blur(5px);
 	border-radius: 24%;
+}
+
+.map:before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	box-shadow:
+		inset 0 0 0 0.34cqw #6f431d,
+		inset 0 0 0 0.65cqw #ffdb8d,
+		inset 0 0 2cqw 0.8cqw #1d272976;
+	pointer-events: none;
+}
+.turn {
+	margin-top: 0.95rem;
+}
+@media (max-width: 450px) {
+	.options:has(.gold) {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		margin-top: 0.7rem;
+	}
+	.options .gold {
+		margin-top: 0;
+	}
 }
