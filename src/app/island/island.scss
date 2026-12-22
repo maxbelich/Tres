@@ -466,3 +466,27 @@ dialog::backdrop {
 	width: 48%;
 	opacity: 0;
 }
+
+.home-glow {
+	position: absolute;
+	width: 20.6%;
+	aspect-ratio: 1;
+	transform: translate(-50%, -50%);
+	border-radius: 30%;
+	pointer-events: none;
+	border: 0.35cqw solid #fff9ce;
+	background: #ffd86838;
+	box-shadow:
+		0 0 0.7cqw #fff6b8,
+		0 0 2cqw #ffb938,
+		inset 0 0 2cqw #ffe77a;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.home-glow {
+		animation: beacon 1.5s ease-in-out infinite alternate;
+	}
+	@keyframes beacon {
+		from { opacity: 0.7; }
+		to { opacity: 1; }
+	}
+}

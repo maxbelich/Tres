@@ -44,6 +44,9 @@
 					stroke-linejoin="round"
 				/>
 			</svg>
+			@if (activeHome(); as glow) {
+				<div class="home-glow" aria-hidden="true" [style.left]="glow.left" [style.top]="glow.top"></div>
+			}
 			@for (p of pieces(); track p.id) {
 				@let berth = home(crew().length, p.id);
 				<div

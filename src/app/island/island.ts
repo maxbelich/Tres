@@ -122,6 +122,11 @@ export class Island implements OnDestroy {
 					.slice(0, this.count())
 					.map((color) => ({ color, name: colors[color] }))
 	);
+	readonly activeHome = computed(() => {
+		const r = this.race();
+		if (!r || r.winner !== null) return null;
+		return point(corner(r.turn, this.crew().length), 0.71, 0.71);
+	});
 	readonly starts = computed(() =>
 		this.crew().map((p, i) => ({ ...p, index: corner(i, this.crew().length) * 10 }))
 	);
