@@ -1,0 +1,284 @@
+<main>
+	<header>
+		@if (room() || race()) {
+			<button [disabled]="busy() || animating()" (click)="leave()">← Verlassen</button>
+		} @else {
+			<a href="./">← Max’ Games</a>
+		}
+		<h1>Inselrennen</h1>
+		<button (click)="rules.showModal()">Spielregeln</button>
+	</header>
+	@if (error()) {
+		<p role="alert">{{ error() }}</p>
+	}
+	<div class="layout">
+		<section class="map" style="--island: url('insel.jpg')" aria-label="Inselkarte">
+			<div class="route"></div>
+			@for (s of track; track $index) {
+				<div class="tile" [class.boost]="s.boost" [style.left]="s.left" [style.top]="s.top">
+					@if (s.boost) {
+						+2
+					} @else if ($index % 8 === 2 || $index % 8 === 6) {
+						<span [style.transform]="'rotate(' + s.heading + 'deg)'">➜</span>
+					}
+				</div>
+			}
+			@for (s of starts(); track $index) {
+				<div
+					class="tile start"
+					[style.background]="palette[s.color]"
+					[style.left]="track[s.index].left"
+					[style.top]="track[s.index].top"
+				>
+					<span [style.transform]="'rotate(' + track[s.index].heading + 'deg)'">➜</span>
+				</div>
+			}
+			@for (d of docks(); track $index) {
+				<div
+					class="dock"
+					[class.dark]="d.color === 2"
+					[style.left]="d.left"
+					[style.top]="d.top"
+					[style.--color]="palette[d.color]"
+				>
+					⚑
+				</div>
+			}
+			@for (target of targets(); track target.id) {
+				<span
+					class="target"
+					aria-hidden="true"
+					[style.left]="target.left"
+					[style.top]="target.top"
+				></span>
+			}
+			@for (p of pieces(); track p.id) {
+				<button
+					class="piece"
+					[attr.data-piece]="p.id"
+					[style.--color]="tint(seat(p.id))"
+					[style.left]="p.left"
+					[style.top]="p.top"
+					[disabled]="!p.active"
+					[class.ready]="p.active"
+					(click)="act({ type: 'move', id: p.id })"
+					[attr.aria-label]="
+						name(seat(p.id)) +
+						' · Figur ' +
+						((p.id % 3) + 1) +
+						' · ' +
+						(p.pos < 0 ? 'im Haus' : p.pos === finish ? 'im Ziel' : 'Feld ' + p.pos)
+					"
+				>
+					<span class="base"></span><span class="head">{{ (p.id % 3) + 1 }}</span>
+				</button>
+			}
+		</section>
+		<aside>
+			@if (race(); as r) {
+				<div class="roster">
+					@for (p of players(); track $index) {
+						<div [class.active]="r.turn === $index" [style.--color]="palette[p.color]">
+							<i></i><strong>{{ p.name }}{{ room()?.me === $index ? ' (du)' : '' }}</strong
+							><span>{{ score($index) }} / 3</span>
+						</div>
+					}
+				</div>
+				@if (r.winner !== null) {
+					<app-celebration title="Sieg beim Inselrennen" [winner]="name(r.winner)" />
+					@if (!room()?.me) {
+						<button
+							class="gold"
+							[disabled]="busy() || animating()"
+							(click)="room() ? send('start') : launch()"
+						>
+							Noch einmal
+						</button>
+					} @else {
+						<p>Warte auf {{ name(0) }}.</p>
+					}
+				} @else {
+					<section class="turn">
+						<div class="tray" role="img" [attr.aria-label]="'Würfel ' + die()">
+							<div class="toss">
+								<div class="cube" [style.transform]="rotation(die())">
+									@for (face of faces; track $index) {
+										<div
+											class="face"
+											[style.transform]="
+												'rotateX(' +
+												rotations[$index][0] +
+												'deg) rotateY(' +
+												rotations[$index][1] +
+												'deg) translateZ(var(--half))'
+											"
+										>
+											@for (n of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track n) {
+												<b [class.pip]="face.includes('' + n)"></b>
+											}
+										</div>
+									}
+								</div>
+							</div>
+						</div>
+						<div aria-live="polite">
+							<h2>
+								{{ mode() === 'Solo' && r.turn === 0 ? 'Du bist' : name(r.turn) + ' ist' }} dran
+							</h2>
+							<p>{{ hero() || r.message }}</p>
+						</div>
+					</section>
+					@if (!r.pending || animating()) {
+						<button
+							class="gold"
+							[disabled]="!myTurn() || r.pending"
+							(click)="act({ type: 'roll' })"
+						>
+							Würfeln
+						</button>
+					} @else if (myTurn()) {
+						<div class="options">
+							@for (m of legal(); track m.id) {
+								<button
+									class="gold"
+									[disabled]="!myTurn()"
+									(click)="act({ type: 'move', id: m.id })"
+								>
+									Figur {{ (m.id % 3) + 1 }}
+									{{
+										m.hit >= 0
+											? '· Treffer'
+											: m.steps.at(-1) === finish
+												? '· Ziel'
+												: r.positions[m.id] < 0
+													? '· Start'
+													: m.steps.length > r.die
+														? '· +2'
+														: ''
+									}}
+								</button>
+							}
+						</div>
+					} @else {
+						<p>Warte auf {{ name(r.turn) }} …</p>
+					}
+				}
+				@if (room(); as v) {
+					<p class="hint">Raum {{ v.code }}</p>
+				}
+			} @else if (room(); as lobby) {
+				<small>Dein Raum</small>
+				<h2>{{ lobby.code }}</h2>
+				<p>Teile den Code oder kopiere die Adresse dieser Seite.</p>
+				<div class="roster">
+					@for (p of players(); track $index) {
+						<div [style.--color]="palette[p.color]">
+							<i></i><strong>{{ p.name }}</strong
+							>{{ colors[p.color] }}
+						</div>
+					}
+				</div>
+				@if (!lobby.me) {
+					<button class="gold" [disabled]="busy() || players().length < 2" (click)="send('start')">
+						Rennen starten
+					</button>
+				} @else {
+					<p>Warte auf {{ name(0) }}.</p>
+				}
+			} @else {
+				<small>2 – 4 Personen</small>
+				<h2>Auf zum Leuchtturm!</h2>
+				<p>
+					Bring deine drei Figuren einmal um die Insel. Nutze den Rückenwind und stoße deine Gegner
+					zurück ins Haus.
+				</p>
+				<div class="options">
+					@for (item of choices; track item) {
+						<button
+							[disabled]="busy()"
+							[attr.aria-pressed]="mode() === item"
+							(click)="mode.set(item); error.set('')"
+						>
+							{{ item }}
+						</button>
+					}
+				</div>
+				@if (mode() !== 'Online') {
+					<label>{{ mode() === 'Solo' ? 'Gegner' : 'Personen an diesem Gerät' }}</label>
+					<div class="options">
+						@for (n of [2, 3, 4]; track n) {
+							<button [attr.aria-pressed]="count() === n" (click)="count.set(n)">
+								{{ mode() === 'Solo' ? n - 1 + (n === 2 ? ' Bot' : ' Bots') : n }}
+							</button>
+						}
+					</div>
+				}
+				@for (
+					c of chosen().slice(0, mode() === 'Lokal' ? count() : 1);
+					track $index;
+					let player = $index
+				) {
+					<label
+						>{{ mode() === 'Lokal' ? 'Person ' + (player + 1) : 'Deine Farbe' }} ·
+						{{ colors[c] }}</label
+					>
+					<div class="colors">
+						@for (color of palette; track $index) {
+							<button
+								[style.background]="color"
+								[attr.aria-label]="colors[$index]"
+								[title]="colors[$index]"
+								[attr.aria-pressed]="c === $index"
+								(click)="choose(player, $index)"
+							></button>
+						}
+					</div>
+				}
+				@if (mode() === 'Online') {
+					<input #name aria-label="Dein Name" placeholder="Dein Name" maxlength="18" />
+					<button class="gold" [disabled]="busy()" (click)="send('create', name.value)">
+						Raum erstellen
+					</button>
+					<div class="options">
+						<input
+							#invite
+							placeholder="Raumcode"
+							aria-label="Raumcode"
+							maxlength="6"
+							[value]="code"
+						/><button [disabled]="busy()" (click)="send('join', name.value, invite.value)">
+							Beitreten
+						</button>
+					</div>
+					@if (busy()) {
+						<p>Verbinde mit dem Server …</p>
+					}
+				} @else {
+					<button class="gold" (click)="launch()">Rennen starten</button>
+				}
+			}
+		</aside>
+	</div>
+	<dialog #rules>
+		<h2>So spielt ihr</h2>
+		<p>
+			Mit einer 1 oder 6 darf eine Figur aus dem Haus auf den gleichfarbigen Start. Alternativ
+			kannst du eine Figur auf dem Weg bewegen. Wenn alle übrigen Figuren im Haus sind, hast du bis
+			zu drei Würfe. Bei einer 6 würfelst du nach dem Zug erneut.
+		</p>
+		<p>
+			Tippe auf eine leuchtende Figur. Weiße Ringe markieren mögliche Ziele. Sie zieht im
+			Uhrzeigersinn. Landest du auf einem goldenen +2, bringt dich der Rückenwind zwei Felder
+			weiter. Nur das endgültige Feld zählt.
+		</p>
+		<p>
+			Eigene Figuren darfst du überspringen, aber sie dürfen kein Feld teilen. Eine fremde Figur am
+			Ziel deines Zuges stößt du ins Haus zurück. Das gilt auch beim Start.
+		</p>
+		<p>
+			Nach 32 Schritten geht es mit genau passendem Wurf auf einen deiner drei geschützten
+			Flaggenplätze. Wer zuerst alle drei Figuren am Leuchtturm hat, gewinnt.
+		</p>
+		<button class="gold" (click)="rules.close()">Verstanden</button>
+	</dialog>
+</main>

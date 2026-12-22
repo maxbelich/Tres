@@ -1,6 +1,6 @@
 # Deployment – Max’ Games
 
-Die Startseite liegt unter `/Tres/`. Die Parameter `?game=tres` und `?game=level10` öffnen die Spiele direkt. Alte Links mit `?room=…` öffnen Tres. Der gemeinsame Server bedient `/api/rooms` und `/api/level10`. Unter `/api/health` werden beide Spiele aufgeführt. Siehe [Level-10-Plan](specs/level-10-plan.md).
+Die Startseite liegt unter `/Tres/`. Die Parameter `?game=tres`, `?game=level10` und `?game=island` öffnen die Spiele direkt. Alte Links mit `?room=…` öffnen Tres. Der gemeinsame Server bedient `/api/rooms`, `/api/level10` und `/api/island`. Unter `/api/health` werden alle drei Spiele aufgeführt. Siehe [Level-10-Plan](specs/level-10-plan.md).
 
 ## Veröffentlichung in `maxbelich/Tres`
 

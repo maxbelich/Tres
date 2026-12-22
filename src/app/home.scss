@@ -1,5 +1,5 @@
 main {
-	max-width: 980px;
+	max-width: 1200px;
 	margin: auto;
 	padding: 2rem 5%;
 	text-align: center;
@@ -26,7 +26,7 @@ p {
 }
 section {
 	display: grid;
-	grid-template-columns: repeat(2, 1fr);
+	grid-template-columns: repeat(3, 1fr);
 	gap: 1.5rem;
 	margin: 2.5rem auto;
 }
@@ -58,7 +58,7 @@ div {
 }
 div > * {
 	grid-area: 1/1;
-	width: clamp(75px, 10vw, 109px);
+	width: clamp(62px, 7.5vw, 100px);
 	transform-origin: 50% 110%;
 	transform: rotate(-25deg) translateX(-36%);
 }
@@ -90,7 +90,7 @@ strong {
 span {
 	font-size: 1.45rem;
 }
-@media (max-width: 650px) {
+@media (max-width: 860px) {
 	section {
 		grid-template-columns: 1fr;
 		margin-top: 1.5rem;
@@ -107,5 +107,24 @@ span {
 	strong {
 		margin-top: 1rem;
 		padding: 0.5rem 1rem;
+	}
+}
+
+a:last-child {
+	background: linear-gradient(#215962, #11313a);
+}
+.island img:last-child {
+	width: clamp(93px, 11.25vw, 150px);
+	border-radius: 50%;
+	box-shadow:
+		0 0 0 4px #ffdf9c,
+		0 8px 24px #0007;
+}
+@media (max-width: 860px) {
+	.island img:last-child {
+		width: 96px;
+	}
+	section {
+		max-width: 480px;
 	}
 }

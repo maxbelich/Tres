@@ -1,0 +1,399 @@
+import { Component, computed, ElementRef, inject, OnDestroy, signal } from '@angular/core';
+import {
+	Action,
+	apply,
+	bot,
+	colors,
+	corner,
+	Crew,
+	current,
+	Event,
+	finish,
+	IslandView,
+	moves,
+	play,
+	Race,
+	seat,
+	square,
+	start
+} from '../../../shared/game/island';
+import { apiRequest, ApiError } from '../multiplayer/api';
+import { Celebration } from '../shared/celebration';
+
+const palette = [
+	'#16a158',
+	'#1584ff',
+	'#242335',
+	'#fffdf5',
+	'#ed342c',
+	'#ffca14',
+	'#903adb',
+	'#ff55af'
+];
+const angle = (i: number) => Math.PI * (1.25 + i / 16);
+function point(i: number, radius = 38) {
+	return {
+		left: 50 + radius * Math.cos(angle(i)) + '%',
+		top: 50 + radius * Math.sin(angle(i)) + '%'
+	};
+}
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+@Component({
+	selector: 'app-root',
+	imports: [Celebration],
+	templateUrl: './island.html',
+	styleUrl: './island.scss'
+})
+export class Island implements OnDestroy {
+	readonly palette = palette;
+	readonly colors = colors;
+	readonly finish = finish;
+	readonly seat = seat;
+	readonly track = Array.from({ length: finish }, (_, i) => ({
+		...point(i),
+		boost: current(i),
+		heading: (angle(i) * 180) / Math.PI + 90
+	}));
+	readonly faces = ['5', '19', '159', '1379', '13579', '134679'];
+	readonly rotations = [
+		[0, 0],
+		[0, 90],
+		[90, 0],
+		[-90, 0],
+		[0, -90],
+		[0, 180]
+	];
+	readonly mode = signal<'Solo' | 'Lokal' | 'Online'>('Solo');
+	readonly choices = ['Solo', 'Lokal', 'Online'] as const;
+	readonly count = signal(2);
+	readonly chosen = signal([0, 4, 1, 5]);
+	readonly players = signal<Crew[]>([]);
+	readonly race = signal<Race | null>(null);
+	readonly room = signal<IslandView | null>(null);
+	readonly busy = signal(false);
+	readonly animating = signal(false);
+	readonly error = signal('');
+	readonly die = signal(1);
+	readonly hero = signal('');
+	readonly code = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+	private token = '';
+	private timer = 0;
+	private polling = false;
+	private dead = false;
+	private host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+	readonly myTurn = computed(() => {
+		const r = this.race();
+		return (
+			r &&
+			r.winner === null &&
+			!this.animating() &&
+			!this.busy() &&
+			(this.mode() === 'Lokal' || r.turn === (this.room()?.me ?? 0))
+		);
+	});
+	readonly legal = computed(() => (this.myTurn() ? moves(this.race()!) : []));
+	readonly targets = computed(() => {
+		const r = this.race();
+		if (!r) return [];
+		return this.legal().map((m) => ({ ...this.place(r, m.id, m.steps.at(-1)!), id: m.id }));
+	});
+	readonly pieces = computed(() => {
+		const r = this.race() ?? start(this.crew().length);
+		return r.positions.map((pos, id) => ({
+			id,
+			pos,
+			...this.place(r, id, pos),
+			active: this.legal().some((m) => m.id === id)
+		}));
+	});
+	readonly crew = computed(() =>
+		this.players().length
+			? this.players()
+			: this.chosen()
+					.slice(0, this.count())
+					.map((color) => ({ color, name: colors[color] }))
+	);
+	readonly starts = computed(() =>
+		this.crew().map((p, i) => ({ ...p, index: corner(i, this.crew().length) * 8 }))
+	);
+	readonly docks = computed(() =>
+		this.crew().flatMap((p, i) =>
+			[0, 1, 2].map((n) => ({
+				...point(corner(i, this.crew().length) * 8 + (n - 1) * 1.55, 24),
+				color: p.color
+			}))
+		)
+	);
+	readonly reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	constructor() {
+		if (this.code) {
+			this.mode.set('Online');
+			this.choose(0, 1);
+			this.token = sessionStorage.getItem('insel.' + this.code) ?? '';
+			if (this.token) this.send('state');
+		}
+		this.timer = window.setInterval(() => {
+			if (this.token && !this.polling && !this.animating() && !this.busy()) this.send('state');
+		}, 850);
+	}
+	ngOnDestroy() {
+		this.dead = true;
+		clearInterval(this.timer);
+	}
+	choose(index: number, color: number) {
+		const list = [...this.chosen()];
+		const other = list.indexOf(color);
+		if (other >= 0) list[other] = list[index];
+		list[index] = color;
+		this.chosen.set(list);
+	}
+	place(r: Race, id: number, pos: number) {
+		const c = corner(seat(id), r.positions.length / 3);
+		if (pos < 0) {
+			const x = [6, 13, 20][id % 3];
+			return { left: (c === 0 || c === 3 ? x : 100 - x) + '%', top: (c < 2 ? 14 : 86) + '%' };
+		}
+		if (pos === finish) return point(c * 8 + ((id % 3) - 1) * 1.55, 24);
+		return point(square(r, id, pos));
+	}
+	score(index: number) {
+		return this.race()!.positions.filter((v, i) => seat(i) === index && v === finish).length;
+	}
+	name(i: number) {
+		return this.crew()[i].name;
+	}
+	tint(i: number) {
+		return palette[this.crew()[i].color];
+	}
+	launch() {
+		this.players.set(
+			this.chosen()
+				.slice(0, this.count())
+				.map((color, i) => ({
+					name: this.mode() === 'Lokal' ? colors[color] : ['Du', 'Mila', 'Leo', 'Sam'][i],
+					color
+				}))
+		);
+		this.die.set(1);
+		this.race.set(start(this.count()));
+	}
+	async act(action: Action) {
+		if (this.animating() || this.busy()) return;
+		if (this.room()) return this.send('act', '', undefined, action);
+		const r = this.race()!;
+		const event = play(structuredClone(r), r.turn, action);
+		if (!event) return;
+		this.animating.set(true);
+		await this.replay(event);
+		this.animating.set(false);
+		this.follow();
+	}
+	private async follow() {
+		const r = this.race();
+		if (this.mode() !== 'Solo' || !r || r.turn === 0 || r.winner !== null) return;
+		await sleep(this.reduced() ? 320 : 470);
+		if (!this.dead && this.race() === r) this.act(bot(r));
+	}
+	rotation(value: number, x = 0, y = 0) {
+		const [a, b] = this.rotations[value - 1];
+		return 'rotateX(' + (x - a) + 'deg) rotateY(' + (y - b) + 'deg)';
+	}
+	private async animate(selector: string, frames: Keyframe[], duration: number) {
+		const el = this.host.querySelector<HTMLElement>(selector);
+		if (!el || this.reduced()) return;
+		await el.animate(frames, { duration, easing: 'linear' }).finished.catch(() => {});
+	}
+	private async replay(event: Event) {
+		const r = this.race()!;
+		const next = structuredClone(r);
+		if (!apply(next, event)) return;
+		if (event.type === 'roll') {
+			this.hero.set('Würfel rollt …');
+			const spin = Math.random() < 0.5 ? 1 : -1;
+			const value = event.value;
+			await Promise.all([
+				this.animate(
+					'.cube',
+					[
+						{ transform: this.rotation(this.die()) },
+						{ transform: this.rotation(value, 350, 440 * spin), offset: 0.48 },
+						{ transform: this.rotation(value, 640, 675 * spin), offset: 0.8 },
+						{ transform: this.rotation(value, 720, 720 * spin) }
+					],
+					870
+				),
+				this.animate(
+					'.toss',
+					[
+						{ transform: 'translate(-145%,-175%)', easing: 'ease-in' },
+						{ transform: 'translate(-75%,0)', offset: 0.37, easing: 'ease-out' },
+						{ transform: 'translate(-42%,-55%)', offset: 0.54, easing: 'ease-in' },
+						{ transform: 'translate(-20%,0)', offset: 0.71, easing: 'ease-out' },
+						{ transform: 'translate(-9%,-13%)', offset: 0.81, easing: 'ease-in' },
+						{ transform: 'translate(-4%,0)', offset: 0.91 },
+						{ transform: 'none' }
+					],
+					870
+				)
+			]);
+			this.die.set(value);
+		} else {
+			const m = moves(r).find((x) => x.id === event.id)!;
+			const pawn = '[data-piece="' + m.id + '"]';
+			this.hero.set(
+				m.steps.length > r.die ? 'Rückenwind! +2' : 'Figur ' + ((m.id % 3) + 1) + ' zieht …'
+			);
+			const hops: Keyframe[] = [];
+			let pos = r.positions[m.id];
+			for (const [i, target] of m.steps.entries()) {
+				const a = this.place(r, m.id, pos),
+					b = this.place(r, m.id, target);
+				const middle = (a: string, b: string) => (parseFloat(a) + parseFloat(b)) / 2 + '%';
+				hops.push(
+					{ ...a, transform: 'translate(-50%,-68%)', offset: i / m.steps.length, zIndex: 12 },
+					{
+						left: middle(a.left, b.left),
+						top: middle(a.top, b.top),
+						transform: 'translate(-50%,-115%) rotate(' + (i % 2 ? 7 : -7) + 'deg) scale(1.09)',
+						offset: (i + 0.45) / m.steps.length,
+						zIndex: 12
+					},
+					{
+						...b,
+						transform: 'translate(-50%,-66%) scale(1.03,.96)',
+						offset: (i + 0.88) / m.steps.length,
+						zIndex: 12
+					}
+				);
+				pos = target;
+			}
+			hops.push({
+				...this.place(r, m.id, pos),
+				transform: 'translate(-50%,-68%)',
+				offset: 1,
+				zIndex: 12
+			});
+			const duration = m.steps.length * 196 + 80;
+			const moving = this.animate(pawn, hops, duration);
+			if (m.hit >= 0 && !this.reduced()) {
+				await sleep(duration - 42);
+				const target = '[data-piece="' + m.hit + '"]';
+				this.hero.set('Treffer gegen ' + this.name(seat(m.hit)) + '!');
+				const dir = parseFloat(this.place(r, m.hit, r.positions[m.hit]).left) > 50 ? -1 : 1;
+				await Promise.all([
+					moving,
+					this.animate(
+						pawn,
+						[{ ...this.place(r, m.id, pos) }, { ...this.place(r, m.id, pos) }],
+						550
+					),
+					this.animate(
+						target,
+						[
+							{ transform: 'translate(-50%,-68%)', opacity: 1 },
+							{
+								transform: 'translate(' + (dir * 93 - 50) + '%,-98%) rotate(' + dir * 40 + 'deg)',
+								opacity: 1,
+								offset: 0.34
+							},
+							{
+								transform: 'translate(' + (dir * 126 - 50) + '%,-55%) rotate(' + dir * 94 + 'deg)',
+								opacity: 1,
+								offset: 0.66
+							},
+							{
+								transform: 'translate(' + (dir * 135 - 50) + '%,-50%) rotate(' + dir * 90 + 'deg)',
+								opacity: 0
+							}
+						],
+						550
+					)
+				]);
+				this.race.set(next);
+				await this.animate(
+					target,
+					[
+						{ opacity: 0, transform: 'translate(-50%,-112%) scale(.6)' },
+						{ opacity: 1, transform: 'translate(-50%,-68%)' }
+					],
+					300
+				);
+			} else await moving;
+		}
+		this.hero.set('');
+		this.race.set(next);
+	}
+	async send(op: string, name = '', code = this.room()?.code ?? this.code, action?: Action) {
+		const poll = op === 'state' && !!this.room();
+		if (poll) this.polling = true;
+		else {
+			this.busy.set(true);
+			this.error.set('');
+		}
+		const token = this.token;
+		try {
+			const result = await apiRequest<{ token?: string; view: IslandView }>('/api/island', {
+				method: 'POST',
+				token,
+				body: {
+					op,
+					code: code.trim(),
+					name,
+					color: this.chosen()[0],
+					version: this.room()?.version,
+					action
+				}
+			});
+			if (this.dead || token !== this.token || (poll && this.busy())) return;
+			if (op === 'leave') {
+				this.reset();
+				return;
+			}
+			const v = result.view,
+				old = this.room();
+			if (result.token) {
+				this.token = result.token;
+				sessionStorage.setItem('insel.' + v.code, this.token);
+				history.replaceState(null, '', '?game=island&room=' + v.code);
+			}
+			if (this.error().startsWith('Verbindung')) this.error.set('');
+			if (old && old.version >= v.version) return;
+			this.players.set(v.players);
+			this.room.set(v);
+			this.error.set('');
+			if (v.race) {
+				const gap = v.version - (old?.version ?? 0);
+				if (old?.match === v.match && old.race && gap <= v.events.length) {
+					this.animating.set(true);
+					for (const event of v.events.slice(-gap)) await this.replay(event);
+					this.animating.set(false);
+				}
+				this.die.set(v.race.die || 1);
+				this.race.set(v.race);
+			}
+		} catch (e) {
+			if (this.dead || token !== this.token || (poll && this.busy())) return;
+			if (e instanceof ApiError && [403, 404].includes(e.status) && this.token) this.reset();
+			this.error.set(
+				e instanceof ApiError ? e.message : 'Verbindung unterbrochen. Versuche es erneut.'
+			);
+		} finally {
+			if (poll) this.polling = false;
+			else this.busy.set(false);
+		}
+	}
+	leave() {
+		if (this.race()?.winner === null && !confirm('Partie für alle beenden?')) return;
+		if (this.room()) this.send('leave');
+		else this.reset();
+	}
+	private reset() {
+		sessionStorage.removeItem('insel.' + (this.room()?.code ?? this.code));
+		this.token = '';
+		this.room.set(null);
+		this.players.set([]);
+		this.race.set(null);
+		history.replaceState(null, '', '?game=island');
+	}
+}

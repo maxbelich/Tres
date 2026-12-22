@@ -1,3 +1,4 @@
+import { IslandRooms } from './island';
 import { IncomingMessage, Server, ServerResponse, createServer } from 'node:http';
 import { HttpError, RoomRegistry } from './rooms';
 import { PlayerAction } from '../shared/game/room-types';
@@ -8,11 +9,12 @@ import { LevelRooms } from './level';
 const MAX_BODY_BYTES = 64 * 1024;
 
 export function createApp(registry: RoomRegistry, allowedOrigins: readonly string[]): Server {
+	const islands = new IslandRooms();
 	const levels = new LevelRooms();
 	const origins = new Set(allowedOrigins);
 
 	return createServer((request, response) => {
-		handle(registry, levels, origins, request, response).catch((error: unknown) => {
+		handle(registry, levels, islands, origins, request, response).catch((error: unknown) => {
 			if (error instanceof HttpError) {
 				sendJson(response, error.status, { error: error.message, code: error.code });
 				return;
@@ -26,6 +28,7 @@ export function createApp(registry: RoomRegistry, allowedOrigins: readonly strin
 async function handle(
 	registry: RoomRegistry,
 	levels: LevelRooms,
+	islands: IslandRooms,
 	origins: Set<string>,
 	request: IncomingMessage,
 	response: ServerResponse
@@ -49,13 +52,14 @@ async function handle(
 	const path = url.pathname;
 
 	if (request.method === 'GET' && path === '/api/health') {
-		sendJson(response, 200, { ok: true, games: ['tres', 'level10'] });
+		sendJson(response, 200, { ok: true, games: ['tres', 'level10', 'island'] });
 		return;
 	}
 
-	if (request.method === 'POST' && path === '/api/level10') {
+	if (request.method === 'POST' && (path === '/api/level10' || path === '/api/island')) {
+		const rooms = path === '/api/island' ? islands : levels;
 		const token = request.headers['x-player-token'];
-		sendJson(response, 200, levels.request(await readJson(request), typeof token === 'string' ? token : ''));
+		sendJson(response, 200, rooms.request(await readJson(request), typeof token === 'string' ? token : ''));
 		return;
 	}
 

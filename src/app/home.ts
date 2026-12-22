@@ -29,6 +29,13 @@ import { Face } from './level/face';
 				<p>Sammle Sätze, Folgen und Farben. Meistere als Erstes alle zehn Level.</p>
 				<strong>Level 10 spielen <span>→</span></strong></a
 			>
+			<a href="?game=island">
+				<div class="island" aria-hidden="true"><img src="insel.jpg" alt="" /></div>
+				<small>2 – 4 Personen</small>
+				<h2>Inselrennen</h2>
+				<p>Würfle, nutze den Rückenwind und bring deine drei Figuren zum Leuchtturm.</p>
+				<strong>Inselrennen spielen <span>→</span></strong>
+			</a>
 		</section>
 	</main>`,
 	styleUrl: './home.scss'
